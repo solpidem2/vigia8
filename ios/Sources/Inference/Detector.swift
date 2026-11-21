@@ -1,22 +1,34 @@
 import CoreML
+import CoreVideo
 import Foundation
-import Vision
+import UIKit
 
-/// Envuelve el modelo YOLOv8n de Core ML.
+/// Ejecuta YOLOv8n exportado a Core ML con `nms=True`.
 ///
-/// Es un `actor` porque `MLModel` no es `Sendable` y porque serializa el acceso:
-/// una sola inferencia a la vez, sin contención entre el hilo de video y la UI.
+/// Contrato del modelo (verificado en el exportador de Ultralytics,
+/// `utils/export/coreml.py`):
+///   entradas : "image" (ImageType, 1/255) + "iouThreshold" y "confidenceThreshold" (Double)
+///   salidas  : "confidence" (1, N, clases) y "coordinates" (1, N, 4) en xywh normalizado
+///
+/// Se usa `MLModel` y no `VNCoreMLRequest` porque Vision no rellena las dos entradas
+/// de umbral opcionales del pipeline, y sin ellas la petición falla o no devuelve nada.
 actor Detector {
-    /// Nombre del recurso compilado por Xcode a partir del `.mlpackage`.
     private static let recurso = "yolov8n"
 
-    private var modelo: VNCoreMLModel?
+    private var modelo: MLModel?
     private var errorCarga: String?
-    /// Nombres de las salidas del modelo. Sirve para diagnosticar en el HUD
-    /// cuando el modelo carga pero Vision no devuelve observaciones.
+    private var nombreEntrada = "image"
+    private var anchoEntrada = 640
+    private var altoEntrada = 640
+    private var tieneUmbrales = false
+    private var nombresClases: [String] = []
+    private var colorCache: [Int: CGColor] = [:]
+
+    /// Nombres de las entradas/salidas reales: sirve para diagnosticar en el HUD.
     private(set) var diagnostico: String = ""
 
-    /// Carga perezosa, una sola vez. Devuelve false si falló.
+    // MARK: - Carga
+
     @discardableResult
     func preparar() -> Bool {
         if modelo != nil { return true }
@@ -29,13 +41,27 @@ actor Detector {
 
         do {
             let configuracion = MLModelConfiguration()
-            // La GPU la usa el preview del video: sin ella evitamos jitter (ADR 0003).
+            // La GPU la ocupa el preview: usar ANE + CPU evita jitter (ADR 0003).
             configuracion.computeUnits = .cpuAndNeuralEngine
-            let ml = try MLModel(contentsOf: url, configuration: configuracion)
-            modelo = try VNCoreMLModel(for: ml)
+            let cargado = try MLModel(contentsOf: url, configuration: configuracion)
+            guard let entrada = cargado.modelDescription.inputDescriptionsByName.first(where: {
+                $0.value.type == .image
+            }) else {
+                errorCarga = "El modelo no tiene una entrada de imagen"
+                return false
+            }
 
-            let salidas = ml.modelDescription.outputDescriptionsByName.keys.sorted()
-            diagnostico = salidas.joined(separator: "+")
+            nombreEntrada = entrada.key
+            if let restriccion = entrada.value.imageConstraint {
+                anchoEntrada = restriccion.pixelsWide
+                altoEntrada = restriccion.pixelsHigh
+            }
+            tieneUmbrales = cargado.modelDescription.inputDescriptionsByName["confidenceThreshold"] != nil
+
+            let salidas = cargado.modelDescription.outputDescriptionsByName.keys.sorted()
+            diagnostico = "\(nombreEntrada) → \(salidas.joined(separator: "+"))"
+
+            modelo = cargado
             return true
         } catch {
             errorCarga = "Core ML no pudo cargar el modelo: \(error.localizedDescription)"
@@ -45,7 +71,8 @@ actor Detector {
 
     var mensajeError: String? { errorCarga }
 
-    /// Analiza un frame. El umbral descarta detecciones débiles.
+    // MARK: - Inferencia
+
     func analizar(_ imagen: CGImage, umbral: Float, numeroFotograma: Int) -> AnalisisLocal {
         let inicio = CFAbsoluteTimeGetCurrent()
 
@@ -58,44 +85,42 @@ actor Detector {
             )
         }
 
-        let peticion = VNCoreMLRequest(model: modelo)
-        // scaleFit mantiene la proporción original y deja que Vision devuelva la
-        // caja ya mapeada a la imagen de entrada (también hace el letterbox).
-        peticion.imageCropAndScaleOption = .scaleFit
-
-        let manejador = VNImageRequestHandler(cgImage: imagen, orientation: .up, options: [:])
-        do {
-            try manejador.perform([peticion])
-        } catch {
+        guard let marco = Self.pixelBuffer(
+            imagen,
+            ancho: anchoEntrada,
+            alto: altoEntrada,
+            colorCache: &colorCache
+        ) else {
             return AnalisisLocal(
                 detecciones: [],
                 riesgo: "bajo",
-                motivo: "fallo de inferencia: \(error.localizedDescription)",
+                motivo: "no se pudo preparar el frame",
                 milisegundos: (CFAbsoluteTimeGetCurrent() - inicio) * 1000
             )
         }
 
-        let crudas = (peticion.results as? [VNRecognizedObjectObservation]) ?? []
-        var detecciones: [Deteccion] = []
-        for observacion in crudas {
-            guard let etiqueta = observacion.labels.first else { continue }
-            guard etiqueta.confidence >= umbral else { continue }
+        var entradas: [String: MLFeatureValue] = [
+            nombreEntrada: MLFeatureValue(pixelBuffer: marco.buffer)
+        ]
+        if tieneUmbrales {
+            // El NMS del pipeline lee estos valores si el usuario no los da.
+            entradas["confidenceThreshold"] = MLFeatureValue(double: Double(umbral))
+            entradas["iouThreshold"] = MLFeatureValue(double: 0.45)
+        }
 
-            // Vision: origen abajo-izquierda, normalizado. SwiftUI: arriba-izquierda.
-            let caja = observacion.boundingBox
-            let convertida = CGRect(
-                x: caja.minX,
-                y: 1 - caja.maxY,
-                width: caja.width,
-                height: caja.height
-            )
-            detecciones.append(
-                Deteccion(clase: etiqueta.identifier, confianza: etiqueta.confidence, caja: convertida)
+        let proveedor = try? MLDictionaryFeatureProvider(dictionary: entradas)
+        guard let proveedor,
+              let salida = try? modelo.prediction(from: proveedor)
+        else {
+            return AnalisisLocal(
+                detecciones: [],
+                riesgo: "bajo",
+                motivo: "la predicción falló",
+                milisegundos: (CFAbsoluteTimeGetCurrent() - inicio) * 1000
             )
         }
 
-        // Más confiables primero: el HUD y el evento usan la primera.
-        detecciones.sort { $0.confianza > $1.confianza }
+        let detecciones = decodificar(salida, umbral: umbral, marco: marco)
         let milisegundos = (CFAbsoluteTimeGetCurrent() - inicio) * 1000
 
         return AnalisisLocal(
@@ -104,6 +129,219 @@ actor Detector {
             motivo: motivoPreliminar(detecciones: detecciones),
             milisegundos: milisegundos
         )
+    }
+
+    /// Traduce las salidas del pipeline (ya con NMS) a detecciones en coordenadas
+    /// normalizadas de la imagen original, con origen arriba-izquierda.
+    ///
+    /// El modelo devuelve xywh normalizado **al lienzo de entrada** (640×640 con
+    /// relleno), así que hay que deshacer el letterbox antes de dibujar.
+    private func decodificar(
+        _ salida: MLFeatureProvider,
+        umbral: Float,
+        marco: MarcoLetterbox
+    ) -> [Deteccion] {
+        guard let confianza = salida.featureValue(for: "confidence")?.multiArrayValue,
+              let coordenadas = salida.featureValue(for: "coordinates")?.multiArrayValue
+        else { return [] }
+
+        let forma = confianza.shape.map { $0.intValue }
+        guard forma.count == 3, forma[0] == 1,
+              coordenadas.shape.count == 3, coordenadas.shape[0].intValue == 1
+        else { return [] }
+
+        let cajas = forma[1]
+        let clases = forma[2]
+        // Modelo FP16/FP32: se lee por puntero cuando el tipo lo permite.
+        let lectorConf = LectorMultiArray(confianza)
+        let lectorCaja = LectorMultiArray(coordenadas)
+
+        var resultado: [Deteccion] = []
+        for indice in 0..<cajas {
+            var mejorClase = -1
+            var mejorValor: Float = 0
+            for clase in 0..<clases {
+                let valor = lectorConf.valor([0, indice, clase])
+                if valor > mejorValor {
+                    mejorValor = valor
+                    mejorClase = clase
+                }
+            }
+            guard mejorClase >= 0, mejorValor >= umbral else { continue }
+
+            let cx = lectorCaja.valor([0, indice, 0])
+            let cy = lectorCaja.valor([0, indice, 1])
+            let ancho = lectorCaja.valor([0, indice, 2])
+            let alto = lectorCaja.valor([0, indice, 3])
+            guard ancho > 0, alto > 0 else { continue }
+
+            // Normalizado al lienzo → píxeles del lienzo → píxeles de la imagen original.
+            let cxLienzo = CGFloat(cx) * marco.anchoLienzo
+            let cyLienzo = CGFloat(cy) * marco.altoLienzo
+            let anchoLienzo = CGFloat(ancho) * marco.anchoLienzo
+            let altoLienzo = CGFloat(alto) * marco.altoLienzo
+
+            let x1 = (cxLienzo - anchoLienzo / 2 - marco.padX) / marco.escala
+            let y1 = (cyLienzo - altoLienzo / 2 - marco.padY) / marco.escala
+            let x2 = (cxLienzo + anchoLienzo / 2 - marco.padX) / marco.escala
+            let y2 = (cyLienzo + altoLienzo / 2 - marco.padY) / marco.escala
+            guard x2 > x1, y2 > y1 else { continue }
+
+            let caja = CGRect(
+                x: x1 / marco.anchoOriginal,
+                y: y1 / marco.altoOriginal,
+                width: (x2 - x1) / marco.anchoOriginal,
+                height: (y2 - y1) / marco.altoOriginal
+            ).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+
+            guard !caja.isNull, caja.width > 0, caja.height > 0 else { continue }
+            resultado.append(
+                Deteccion(clase: nombre(clase: mejorClase), confianza: mejorValor, caja: caja)
+            )
+        }
+
+        resultado.sort { $0.confianza > $1.confianza }
+        return resultado
+    }
+
+    private func nombre(clase: Int) -> String {
+        if nombresClases.isEmpty {
+            // Los nombres vienen del metadata del modelo; si faltan, usamos el índice.
+            if let datos = modelo?.modelDescription.metadata[MLModelMetadataKey.creatorDefinedKey] as? [String: String],
+               let lista = datos["names"] {
+                nombresClases = Self.extraerNombres(lista)
+            }
+        }
+        return clase < nombresClases.count ? nombresClases[clase] : "clase_\(clase)"
+    }
+
+    /// El metadata de Ultralytics serializa las clases como "{0: 'person', 1: 'bicycle'}".
+    private static func extraerNombres(_ texto: String) -> [String] {
+        var resultado: [Int: String] = [:]
+        let patron = #"(\d+)\s*:\s*['"]([^'"]+)['"]"#
+        guard let expresion = try? NSRegularExpression(pattern: patron) else { return [] }
+        let rango = NSRange(texto.startIndex..<texto.endIndex, in: texto)
+        for coincidencia in expresion.matches(in: texto, range: rango) {
+            guard coincidencia.numberOfRanges == 3,
+                  let claveRango = Range(coincidencia.range(at: 1), in: texto),
+                  let valorRango = Range(coincidencia.range(at: 2), in: texto),
+                  let clave = Int(texto[claveRango])
+            else { continue }
+            resultado[clave] = String(texto[valorRango])
+        }
+        let maximo = resultado.keys.max() ?? -1
+        return (0...max(0, maximo)).map { resultado[$0] ?? "clase_\($0)" }
+    }
+
+    // MARK: - Imagen
+
+    /// Letterbox a la entrada del modelo, con relleno gris 114 (el mismo del entrenamiento).
+    private static func pixelBuffer(
+        _ imagen: CGImage,
+        ancho: Int,
+        alto: Int,
+        colorCache: inout [Int: CGColor]
+    ) -> MarcoLetterbox? {
+        let atributos: [String: Any] = [
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
+        ]
+        var creado: CVPixelBuffer?
+        guard CVPixelBufferCreate(
+            kCFAllocatorDefault, ancho, alto, kCVPixelFormatType_32BGRA,
+            atributos as CFDictionary, &creado
+        ) == kCVReturnSuccess, let buffer = creado else { return nil }
+
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+
+        guard let contexto = CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer),
+            width: ancho,
+            height: alto,
+            bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                | CGBitmapInfo.byteOrder32Little.rawValue
+        ) else { return nil }
+
+        // El contexto tiene origen abajo-izquierda; se voltea para que el buffer
+        // quede derecho, como lo espera Core ML.
+        contexto.translateBy(x: 0, y: CGFloat(alto))
+        contexto.scaleBy(x: 1, y: -1)
+
+        let gris = colorCache[114] ?? CGColor(red: 114 / 255, green: 114 / 255, blue: 114 / 255, alpha: 1)
+        colorCache[114] = gris
+        contexto.setFillColor(gris)
+        contexto.fill(CGRect(x: 0, y: 0, width: ancho, height: alto))
+
+        let escala = min(CGFloat(ancho) / CGFloat(imagen.width), CGFloat(alto) / CGFloat(imagen.height))
+        let anchoDibujo = CGFloat(imagen.width) * escala
+        let altoDibujo = CGFloat(imagen.height) * escala
+        let padX = (CGFloat(ancho) - anchoDibujo) / 2
+        let padY = (CGFloat(alto) - altoDibujo) / 2
+        contexto.interpolationQuality = .medium
+        contexto.draw(
+            imagen,
+            in: CGRect(x: padX, y: padY, width: anchoDibujo, height: altoDibujo)
+        )
+
+        return MarcoLetterbox(
+            buffer: buffer,
+            anchoLienzo: CGFloat(ancho),
+            altoLienzo: CGFloat(alto),
+            escala: escala,
+            padX: padX,
+            padY: padY,
+            anchoOriginal: CGFloat(imagen.width),
+            altoOriginal: CGFloat(imagen.height)
+        )
+    }
+}
+
+/// Datos del letterbox aplicado, necesarios para deshacerlo al decodificar.
+private struct MarcoLetterbox {
+    let buffer: CVPixelBuffer
+    let anchoLienzo: CGFloat
+    let altoLienzo: CGFloat
+    let escala: CGFloat
+    let padX: CGFloat
+    let padY: CGFloat
+    let anchoOriginal: CGFloat
+    let altoOriginal: CGFloat
+}
+
+/// Acceso rápido a `MLMultiArray` evitando puentes de NSNumber cuando es posible.
+private struct LectorMultiArray {
+    private let datos: MLMultiArray
+    private let puntero: UnsafeMutablePointer<Float>?
+    private let forma: [Int]
+    private let saltos: [Int]
+    private let esContiguo32: Bool
+
+    init(_ datos: MLMultiArray) {
+        self.datos = datos
+        self.forma = datos.shape.map { $0.intValue }
+        self.saltos = datos.strides.map { $0.intValue }
+        if datos.dataType == .float32 {
+            self.puntero = datos.dataPointer.bindMemory(to: Float.self, capacity: datos.count)
+            self.esContiguo32 = true
+        } else {
+            self.puntero = nil
+            self.esContiguo32 = false
+        }
+    }
+
+    func valor(_ indices: [Int]) -> Float {
+        if esContiguo32, let puntero {
+            var desplazamiento = 0
+            for (dimension, indice) in indices.enumerated() where dimension < saltos.count {
+                desplazamiento += indice * saltos[dimension]
+            }
+            return puntero[desplazamiento]
+        }
+        return datos[indices.map { NSNumber(value: $0) }].floatValue
     }
 }
 

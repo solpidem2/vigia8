@@ -36,6 +36,7 @@ Cámara IP --RTSP--> go2rtc --MJPEG--> iPhone 8 (YOLOv8n Core ML)
 - [ADR 0001](docs/adr/0001-build-sin-mac.md) — compilar y firmar sin Mac.
 - [ADR 0002](docs/adr/0002-supervisor-local.md) — reglas instantáneas + VLM diferido.
 - [ADR 0003](docs/adr/0003-video-y-modelo-iphone8.md) — MJPEG/WebRTC y FP16 en el A11.
+- [ADR 0004](docs/adr/0004-deteccion-mlmodel-directo.md) — detección con `MLModel` directo y decodificación del pipeline.
 
 ## Estado
 

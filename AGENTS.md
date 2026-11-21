@@ -25,7 +25,8 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   y **clips MP4** (`GrabadorClip`: buffer circular de JPEG + `AVAssetWriter`) que se
   suben al supervisor cuando el riesgo no es bajo. *(Sin compilar todavía: no hay Mac.)*
 - `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
-- ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo).
+- ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo),
+  **0004 (detección con `MLModel` directo, no Vision)**.
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 48 pruebas del supervisor.
