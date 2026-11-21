@@ -36,6 +36,13 @@ final class GrabadorClip {
         cola.sync { anillo.count }
     }
 
+    /// Vacía el buffer ante un aviso de memoria. Se vuelve a llenar solo.
+    func limpiar() {
+        cola.async { [weak self] in
+            self?.anillo.removeAll(keepingCapacity: false)
+        }
+    }
+
     /// Escribe el clip y llama a `completion` en la cola principal.
     func guardar(eventoID: String, completion: @escaping (URL?) -> Void) {
         cola.async { [weak self] in

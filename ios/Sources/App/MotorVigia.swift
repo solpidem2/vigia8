@@ -39,6 +39,25 @@ final class MotorVigia: ObservableObject {
     private var framesEnVentana = 0
     private var ultimoEnvio = Date.distantPast
     private var diagnosticoModelo = ""
+    private var observadorMemoria: NSObjectProtocol?
+
+    init() {
+        // En un iPhone de 2 GB con jetsam cerca, liberar el buffer de clips es la
+        // forma más barata de sobrevivir sin que iOS mate la app.
+        observadorMemoria = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.grabador.limpiar()
+        }
+    }
+
+    deinit {
+        if let observadorMemoria {
+            NotificationCenter.default.removeObserver(observadorMemoria)
+        }
+    }
 
     // MARK: - Ciclo de vida
 

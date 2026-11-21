@@ -6,6 +6,7 @@ repositorio.
 | Archivo | Para qué sirve | Requisitos |
 |---|---|---|
 | `laboratorio.ps1` | Levanta **todo** en una máquina: MJPEG sintético + go2rtc + supervisor. Muestra las URLs que hay que poner en la app. | venv del supervisor, `go2rtc.exe` |
+| `empaquetar_supervisor.ps1` | Genera `dist\vigia8-supervisor.zip` (código + deps + docs) para copiar el supervisor a la PC i5. | — |
 | `verificar_swift.py` | Comprueba la **sintaxis** de `ios/Sources` sin macOS (tree-sitter). Atrapa llaves sin cerrar y declaraciones truncadas; no sustituye al compilador. | `tree-sitter`, `tree-sitter-swift` |
 | `verificar_mlpackage.py` | Verifica que el `.mlpackage` exportado cumple el contrato de la app (`image`, `confidence`, `coordinates`). Solo macOS. | `coremltools` |
 | `verificar_detector.py` | Exporta YOLOv8n a ONNX, decodifica la salida **a mano** y la compara con Ultralytics. Demuestra el layout `[1, 84, 8400]` y el mapeo de coordenadas. `--autoprueba` valida iou/letterbox/nms sin torch. | `torch`, `ultralytics`, `onnx`, `onnxruntime` |

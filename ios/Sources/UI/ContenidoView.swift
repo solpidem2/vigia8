@@ -5,6 +5,7 @@ import UIKit
 
 struct ContenidoView: View {
     @EnvironmentObject private var motor: MotorVigia
+    @Environment(\.scenePhase) private var fase
     @State private var mostrarAjustes = false
 
     var body: some View {
@@ -32,6 +33,18 @@ struct ContenidoView: View {
         }
         .onAppear {
             if motor.estado == "detenido" { motor.iniciar() }
+        }
+        .onChange(of: fase) { nueva in
+            // iOS corta el video en segundo plano: liberamos el socket al salir y
+            // reconectamos al volver, en vez de dejar el stream zombi.
+            switch nueva {
+            case .active:
+                if motor.estado == "detenido" { motor.iniciar() }
+            case .background:
+                motor.detener()
+            default:
+                break
+            }
         }
     }
 }

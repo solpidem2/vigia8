@@ -27,6 +27,7 @@ ios/DerivedData/
 *.ipa
 Payload/
 out/
+dist/
 xcuserdata/
 *.xcworkspace
 
