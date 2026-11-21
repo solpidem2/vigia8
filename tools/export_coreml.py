@@ -1,0 +1,64 @@
+"""Exporta YOLOv8 a Core ML.
+
+Debe ejecutarse en macOS o Linux x86-64: coremltools no funciona en Windows.
+En este proyecto corre dentro del job `coreml` de .github/workflows/ios.yml.
+
+Uso:
+    python tools/export_coreml.py --weights models/yolov8n.pt --imgsz 640 --half
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Exporta YOLOv8 a Core ML (.mlpackage)")
+    parser.add_argument("--weights", default="models/yolov8n.pt", help="ruta al .pt")
+    parser.add_argument("--imgsz", type=int, default=640, choices=[416, 512, 640])
+    parser.add_argument(
+        "--quantize",
+        type=int,
+        default=16,
+        choices=[16, 8],
+        help="16 = FP16 (más rápido en A11); 8 = INT8 solo por tamaño de descarga",
+    )
+    parser.add_argument(
+        "--sin-nms",
+        action="store_true",
+        help="desactiva el NMS dentro del grafo (por defecto va incluido)",
+    )
+    parser.add_argument("--out", default="models", help="carpeta de salida")
+    args = parser.parse_args()
+
+    if sys.platform.startswith("win"):
+        print(
+            "ERROR: coremltools no soporta Windows. Usa macOS o WSL2/Ubuntu.",
+            file=sys.stderr,
+        )
+        return 2
+
+    from ultralytics import YOLO  # import tardío: solo existe en el runner
+
+    weights = Path(args.weights)
+    if not weights.exists():
+        # Descarga automática de los pesos oficiales si no están versionados.
+        print(f"{weights} no existe, se descargará el modelo oficial.")
+        weights = Path(YOLO(str(weights)).ckpt_path)
+
+    model = YOLO(str(weights))
+    exported = model.export(
+        format="coreml",
+        imgsz=args.imgsz,
+        nms=not args.sin_nms,   # NMS en el grafo: la app recibe cajas listas
+        quantize=args.quantize,  # 16 = FP16 (A11 es FP16-nativo), 8 = INT8
+        batch=1,
+    )
+    print(f"Modelo exportado en: {exported}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

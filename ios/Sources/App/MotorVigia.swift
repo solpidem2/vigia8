@@ -1,0 +1,197 @@
+import Combine
+import CoreGraphics
+import Foundation
+import UIKit
+
+/// Orquesta todo: stream de video, inferencia local, envío al supervisor y estado
+/// que consume la interfaz. Vive en el hilo principal; el trabajo pesado ocurre
+/// en `Detector` (actor) y en las colas de red.
+@MainActor
+final class MotorVigia: ObservableObject {
+    let ajustes = Ajustes()
+
+    // Estado que pinta la UI
+    @Published var imagenActual: CGImage?
+    @Published var detecciones: [Deteccion] = []
+    @Published var riesgo = "bajo"
+    @Published var motivo = ""
+    @Published var descripcion = ""
+    @Published var accion = ""
+    @Published var estado = "detenido"
+    @Published var fps: Double = 0
+    @Published var msInferencia: Double = 0
+    @Published var frames = 0
+    @Published var salud: SaludSupervisor?
+    @Published var historial: [AnalisisRemoto] = []
+    @Published var aviso: String?
+
+    private let detector = Detector()
+    private let cliente = ClienteSupervisor()
+    private let fuente = FuenteMJPEG()
+
+    private var tareaDeteccion: Task<Void, Never>?
+    private var tareaAlertas: Task<Void, Never>?
+    private var contadorFrames = 0
+    private var inicioFps = Date()
+    private var framesEnVentana = 0
+    private var ultimoEnvio = Date.distantPast
+
+    // MARK: - Ciclo de vida
+
+    func iniciar() {
+        detener()
+
+        guard let url = ajustes.urlStream else {
+            estado = "configura la URL del stream"
+            return
+        }
+
+        estado = "conectando"
+        aviso = nil
+        contadorFrames = 0
+        frames = 0
+        inicioFps = Date()
+        framesEnVentana = 0
+
+        fuente.alRecibir = { [weak self] imagen in
+            Task { @MainActor [weak self] in self?.recibir(imagen) }
+        }
+        fuente.alFallar = { [weak self] mensaje in
+            Task { @MainActor [weak self] in
+                self?.estado = "stream caído"
+                self?.aviso = mensaje
+            }
+        }
+        fuente.alProgreso = { [weak self] total in
+            Task { @MainActor [weak self] in self?.frames = total }
+        }
+        fuente.iniciar(url: url)
+
+        Task { [weak self] in
+            guard let self else { return }
+            await self.detector.preparar()
+            await self.consultarSalud()
+        }
+        escucharAlertas()
+    }
+
+    func detener() {
+        fuente.detener()
+        tareaDeteccion?.cancel()
+        tareaDeteccion = nil
+        tareaAlertas?.cancel()
+        tareaAlertas = nil
+        estado = "detenido"
+    }
+
+    // MARK: - Pipeline
+
+    private func recibir(_ imagen: CGImage) {
+        if estado != "en vivo" { estado = "en vivo" }
+        imagenActual = imagen
+        contadorFrames += 1
+        framesEnVentana += 1
+
+        if Date().timeIntervalSince(inicioFps) >= 1 {
+            fps = Double(framesEnVentana) / Date().timeIntervalSince(inicioFps)
+            inicioFps = Date()
+            framesEnVentana = 0
+            ajustarPorTemperatura()
+        }
+
+        let cada = max(1, ajustes.intervalo)
+        guard contadorFrames % cada == 0 else { return }
+        // Mailbox de 1: si aún hay una inferencia en curso, tiramos este frame.
+        guard tareaDeteccion == nil else { return }
+
+        let umbral = Float(ajustes.umbral)
+        tareaDeteccion = Task { [weak self] in
+            guard let self else { return }
+            let resultado = await self.detector.analizar(
+                imagen,
+                umbral: umbral,
+                numeroFotograma: self.contadorFrames
+            )
+            await self.aplicar(resultado, imagen: imagen)
+            self.tareaDeteccion = nil
+        }
+    }
+
+    private func aplicar(_ resultado: AnalisisLocal, imagen: CGImage) async {
+        detecciones = resultado.detecciones
+        riesgo = resultado.riesgo
+        motivo = resultado.motivo
+        msInferencia = resultado.milisegundos
+
+        guard let principal = resultado.detecciones.first else { return }
+        await talVezEnviar(imagen, principal: principal, riesgoLocal: resultado.riesgo)
+    }
+
+    private func talVezEnviar(_ imagen: CGImage, principal: Deteccion, riesgoLocal: String) async {
+        guard ajustes.enriquecer, let url = ajustes.urlEventos else { return }
+        let ahora = Date()
+        guard ahora.timeIntervalSince(ultimoEnvio) >= 5 else { return }
+        ultimoEnvio = ahora
+
+        let meta = DatosEvento(
+            eventoID: DatosEvento.nuevoID(),
+            camara: ajustes.camara,
+            clase: principal.clase,
+            confianza: principal.confianza,
+            cajaNormalizada: principal.caja,
+            detecciones: detecciones.count,
+            riesgo: riesgoLocal,
+            fps: fps
+        )
+
+        do {
+            let analisis = try await cliente.enviar(url: url, meta: meta, imagen: imagen)
+            registrar(analisis)
+        } catch {
+            descripcion = ""
+            accion = ""
+        }
+    }
+
+    private func registrar(_ analisis: AnalisisRemoto) {
+        descripcion = analisis.descripcion
+        accion = analisis.accionSugerida
+        riesgo = analisis.riesgo
+        motivo = analisis.motivo
+        historial.insert(analisis, at: 0)
+        if historial.count > 20 { historial.removeLast() }
+    }
+
+    // MARK: - Supervisor
+
+    func consultarSalud() async {
+        guard let url = ajustes.urlSalud else { return }
+        do {
+            salud = try await cliente.salud(url: url)
+        } catch {
+            salud = nil
+        }
+    }
+
+    private func escucharAlertas() {
+        guard let url = ajustes.urlAlertas else { return }
+        tareaAlertas = Task { [weak self] in
+            guard let self else { return }
+            for await analisis in await self.cliente.alertas(url: url) {
+                await MainActor.run { self.registrar(analisis) }
+            }
+        }
+    }
+
+    // MARK: - Térmica
+
+    private func ajustarPorTemperatura() {
+        switch ProcessInfo.processInfo.thermalState {
+        case .serious, .critical:
+            if ajustes.intervalo < 4 { ajustes.intervalo = 4 }
+            aviso = "iPhone caliente: bajé la frecuencia de análisis"
+        default:
+            break
+        }
+    }
+}

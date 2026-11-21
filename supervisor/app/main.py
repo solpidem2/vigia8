@@ -1,0 +1,277 @@
+"""Servicio supervisor de Vigía 8.
+
+Recibe eventos del iPhone, responde de inmediato con las reglas deterministas y
+enriquece la descripción con un VLM local en diferido (ADR 0002).
+
+Ejecución:
+    uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 1
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import time
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from PIL import Image
+
+from .almacen import Almacen, huella, preparar_imagen
+from .config import Config
+from .esquema import Analisis, MetaEvento, RespuestaEvento
+from .reglas import evaluar
+from .vlm import ClienteVLM
+
+ARRANQUE = time.time()
+
+
+def _respuesta(
+    meta: MetaEvento,
+    analisis: Analisis,
+    fuente: str,
+    latencia_ms: int,
+    modelo: str,
+    pendiente: bool = False,
+) -> RespuestaEvento:
+    return RespuestaEvento(
+        evento_id=meta.evento_id,
+        descripcion=analisis.descripcion,
+        riesgo=analisis.riesgo,
+        motivo=analisis.motivo,
+        accion_sugerida=analisis.accion_sugerida,
+        confianza_modelo=analisis.confianza,
+        fuente=fuente,  # type: ignore[arg-type]
+        latencia_ms=latencia_ms,
+        modelo=modelo,
+        pendiente=pendiente,
+    )
+
+
+class Supervisor:
+    def __init__(self, cfg: Config) -> None:
+        self.cfg = cfg
+        self.cola: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=cfg.cola_max)
+        self.semaforo = asyncio.Semaphore(1)
+        self.cliente = ClienteVLM(cfg)
+        self.almacen = Almacen(cfg)
+        self.conexiones: set[WebSocket] = set()
+        self.camaras: dict[str, dict[str, Any]] = {}
+        self._tarea: asyncio.Task[None] | None = None
+        self.contadores = {"eventos": 0, "vlm": 0, "reglas": 0, "cache": 0}
+
+    async def iniciar(self) -> None:
+        self._tarea = asyncio.create_task(self._bucle(), name="supervisor-vlm")
+
+    async def detener(self) -> None:
+        if self._tarea:
+            self._tarea.cancel()
+            try:
+                await self._tarea
+            except asyncio.CancelledError:
+                pass
+        await self.cliente.cerrar()
+
+    # ------------------------------------------------------------------ cola
+    async def _bucle(self) -> None:
+        while True:
+            trabajo = await self.cola.get()
+            try:
+                await self._procesar(trabajo)
+            except Exception as exc:  # nunca dejamos morir al worker
+                futuro: asyncio.Future = trabajo["futuro"]
+                if not futuro.done():
+                    futuro.set_result(None)
+                print(f"[supervisor] error procesando {trabajo['meta'].evento_id}: {exc!r}")
+            finally:
+                self.cola.task_done()
+
+    async def _procesar(self, trabajo: dict[str, Any]) -> None:
+        meta: MetaEvento = trabajo["meta"]
+        jpeg: bytes = trabajo["jpeg"]
+        reglas: Analisis = trabajo["reglas"]
+        inicio: float = trabajo["inicio"]
+        futuro: asyncio.Future = trabajo["futuro"]
+        clave: str = trabajo["clave"]
+
+        analisis: Analisis | None = self.almacen.cache_leer(clave)
+        fuente = "vlm"
+        if analisis is not None:
+            self.contadores["cache"] += 1
+        else:
+            async with self.semaforo:
+                analisis = await self.cliente.analizar(jpeg, meta)
+            if analisis is None:
+                analisis = reglas
+                fuente = "reglas"
+                self.contadores["reglas"] += 1
+            else:
+                self.contadores["vlm"] += 1
+                self.almacen.cache_escribir(clave, analisis)
+
+        latencia = int((time.perf_counter() - inicio) * 1000)
+        salida = _respuesta(meta, analisis, fuente, latencia, self.cfg.vlm_modelo)
+
+        try:
+            self.almacen.guardar(meta, jpeg, analisis, fuente)
+        except OSError as exc:
+            print(f"[supervisor] no se pudo guardar evidencia: {exc!r}")
+
+        await self._difundir({"tipo": "enriquecido", **salida.model_dump()})
+
+        if not futuro.done():
+            futuro.set_result(salida)
+
+    # ------------------------------------------------------------ websocket
+    async def _difundir(self, mensaje: dict[str, Any]) -> None:
+        for conexion in list(self.conexiones):
+            try:
+                await conexion.send_json(mensaje)
+            except Exception:
+                self.conexiones.discard(conexion)
+
+
+CFG = Config.cargar()
+
+
+@asynccontextmanager
+async def ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+    supervisor = Supervisor(CFG)
+    await supervisor.iniciar()
+    app.state.sup = supervisor
+    try:
+        yield
+    finally:
+        await supervisor.detener()
+
+
+app = FastAPI(
+    title="Vigía 8 — supervisor",
+    version="0.1.0",
+    description="Análisis semántico de eventos de cámara con VLM local.",
+    lifespan=ciclo_de_vida,
+)
+
+
+def _sup() -> Supervisor:
+    return app.state.sup
+
+
+@app.get("/")
+async def raiz() -> dict[str, Any]:
+    return {
+        "servicio": "vigia8-supervisor",
+        "version": app.version,
+        "protocolo": "/api/v1/eventos",
+    }
+
+
+@app.get("/api/v1/health")
+async def salud() -> dict[str, Any]:
+    sup = _sup()
+    return {
+        "estado": "ok",
+        "modelo": CFG.vlm_modelo,
+        "vlm_disponible": await sup.cliente.saludable(),
+        "cola": sup.cola.qsize(),
+        "cola_max": CFG.cola_max,
+        "eventos": sup.contadores,
+        "espacio_libre_gb": sup.almacen.espacio_libre_gb(),
+        "uptime_s": int(time.time() - ARRANQUE),
+    }
+
+
+@app.post("/api/v1/camaras", status_code=201)
+async def registrar_camara(datos: dict[str, Any]) -> dict[str, Any]:
+    camara_id = str(datos.get("camara_id", "")).strip()
+    if not camara_id:
+        raise HTTPException(status_code=422, detail="camara_id obligatorio")
+    _sup().camaras[camara_id] = {
+        "camara_id": camara_id,
+        "nombre": datos.get("nombre", camara_id),
+        "rtsp": datos.get("rtsp"),
+        "zona_horaria": datos.get("zona_horaria", "America/Santiago"),
+    }
+    return {"camara_id": camara_id, "creada": True}
+
+
+@app.post("/api/v1/eventos", response_model=RespuestaEvento)
+async def recibir_evento(
+    meta: str = Form(..., description="JSON de MetaEvento"),
+    frame: UploadFile = File(..., description="JPEG del evento"),
+) -> RespuestaEvento:
+    sup = _sup()
+
+    try:
+        datos_meta = MetaEvento.model_validate_json(meta)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=f"meta inválida: {exc}") from exc
+
+    crudo = await frame.read()
+    if not crudo:
+        raise HTTPException(status_code=422, detail="frame vacío")
+    if len(crudo) > 3 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="frame mayor de 3 MB")
+
+    try:
+        with Image.open(io.BytesIO(crudo)) as imagen:
+            imagen.verify()
+    except Exception as exc:
+        raise HTTPException(status_code=415, detail="el frame no es una imagen válida") from exc
+
+    reglas = evaluar(datos_meta)
+    inicio = time.perf_counter()
+
+    # Saturación: respondemos rápido en vez de encolar sin límite.
+    if sup.cola.full():
+        return _respuesta(
+            datos_meta, reglas, "reglas", 0, CFG.vlm_modelo, pendiente=True
+        )
+
+    jpeg = preparar_imagen(crudo, CFG.imagen_max_lado)
+    clave = huella(jpeg)
+
+    bucle = asyncio.get_running_loop()
+    futuro: asyncio.Future = bucle.create_future()
+    sup.cola.put_nowait(
+        {
+            "meta": datos_meta,
+            "jpeg": jpeg,
+            "reglas": reglas,
+            "inicio": inicio,
+            "futuro": futuro,
+            "clave": clave,
+        }
+    )
+
+    try:
+        resultado = await asyncio.wait_for(
+            asyncio.shield(futuro), timeout=CFG.espera_app_s
+        )
+    except asyncio.TimeoutError:
+        resultado = None
+
+    if resultado is None:
+        # La app no espera más: devolvemos reglas y el enriquecido llegará por WS.
+        latencia = int((time.perf_counter() - inicio) * 1000)
+        return _respuesta(
+            datos_meta, reglas, "reglas", latencia, CFG.vlm_modelo, pendiente=True
+        )
+
+    return resultado  # type: ignore[return-value]
+
+
+@app.websocket("/ws/alertas")
+async def alertas(websocket: WebSocket) -> None:
+    await websocket.accept()
+    sup = _sup()
+    sup.conexiones.add(websocket)
+    try:
+        while True:
+            # El cliente no manda nada útil; esto solo detecta la desconexión.
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        sup.conexiones.discard(websocket)

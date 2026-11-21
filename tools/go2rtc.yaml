@@ -1,0 +1,31 @@
+# Gateway go2rtc — configuración de referencia
+#
+# go2rtc recibe el RTSP de la cámara y lo sirve al iPhone como MJPEG (MVP) o
+# WebRTC (fase 2). Ver docs/adr/0003-video-y-modelo-iphone8.md.
+#
+# Arranque (Windows):
+#   go2rtc.exe -config go2rtc.yaml
+# Interfaz web: http://localhost:1984
+
+log:
+  level: info
+
+api:
+  listen: ":1984"
+
+# No necesitamos WebRTC fuera de la LAN; si más adelante se usa, abrir 8555/udp.
+rtsp:
+  listen: ":8554"
+
+streams:
+  # Sustituir por la URL real de la cámara. El iPhone 8 NO negocia H.265 por
+  # WebRTC, así que conviene el substream H.264 (Channels/102 en Dahua/Hikvision).
+  cam01:
+    - rtsp://usuario:clave@192.168.1.50:554/Streaming/Channels/101
+  # Ejemplo de transcodificación si la cámara solo entrega H.265:
+  # cam01_h264:
+  #   - "ffmpeg:rtsp://usuario:clave@192.168.1.50:554/h265#video=h264"
+
+# Endpoints que consume la app:
+#   MJPEG  http://IP:1984/api/stream.mjpeg?src=cam01
+#   WHEP   http://IP:1984/api/webrtc?src=cam01   (fase 2, requiere cliente WebRTC)

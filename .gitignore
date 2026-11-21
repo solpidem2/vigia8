@@ -1,0 +1,36 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Entorno local del supervisor
+supervisor/.venv/
+supervisor/.cache/
+supervisor/.env
+
+# Evidencia y modelos (grandes, generados)
+evidence/*
+!evidence/.gitkeep
+models/*.pt
+models/*.onnx
+models/*.mlpackage
+ios/Resources/*.mlpackage
+
+# Build iOS
+ios/build/
+ios/*.xcodeproj
+ios/DerivedData/
+*.ipa
+Payload/
+out/
+xcuserdata/
+*.xcworkspace
+
+# Herramientas descargadas
+tools/ffmpeg/
+tools/go2rtc.exe
+
+# Sistema
+.DS_Store
+Thumbs.db

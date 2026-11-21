@@ -1,0 +1,105 @@
+name: ios-build
+
+# Compila la app y exporta el modelo Core ML en runner macOS (ver ADR 0001).
+# El .ipa resultante NO está firmado: se firma en Windows con Sideloadly.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "models/**"
+      - ".github/workflows/ios.yml"
+      - "tools/export_coreml.py"
+  workflow_dispatch:
+
+env:
+  SCHEME: Vigia8
+  PROJECT_NAME: Vigia8
+  BUNDLE_ID: com.claudio.vigia8
+  IOS_TARGET: "16.0"
+
+jobs:
+  coreml:
+    name: Exportar YOLOv8n a Core ML
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias de exportación
+        run: |
+          python -m pip install --upgrade pip
+          pip install "ultralytics" "coremltools" "onnx"
+
+      - name: Exportar
+        run: |
+          mkdir -p models
+          python tools/export_coreml.py \
+            --weights models/yolov8n.pt \
+            --imgsz 640 \
+            --quantize 16 \
+            --out models
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yolov8n-coreml
+          path: models/**/*.mlpackage
+          if-no-files-found: error
+
+  build:
+    name: Compilar app (sin firma)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    needs: [coreml]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar modelo Core ML
+        uses: actions/download-artifact@v4
+        with:
+          name: yolov8n-coreml
+          path: ios/Resources/
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar .xcodeproj
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Compilar
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "${PROJECT_NAME}.xcodeproj" \
+            -scheme "${SCHEME}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET="${IOS_TARGET}" \
+            PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
+            SWIFT_VERSION=5.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | xcbeautify || build_failed=1
+
+      - name: Empaquetar IPA sin firmar
+        run: |
+          mkdir -p Payload
+          cp -R "ios/build/Build/Products/Release-iphoneos/${PROJECT_NAME}.app" Payload/
+          zip -qry "${PROJECT_NAME}.ipa" Payload
+          ls -lh "${PROJECT_NAME}.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vigia8-ipa
+          path: Vigia8.ipa
+          retention-days: 7
