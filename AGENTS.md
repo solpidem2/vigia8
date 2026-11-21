@@ -10,6 +10,8 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - Fase: **MVP escrito y verificado en lo que no requiere hardware**.
 - Fecha de arranque: 2026-11-20.
 - Dueño: usuario (Claudio) + agente DSH como Lead.
+- **Antes de afirmar nada, leer [docs/verificacion.md](docs/verificacion.md)**:
+  separa lo ejecutado de lo meramente escrito.
 
 ### Hecho y verificado
 

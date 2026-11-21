@@ -12,33 +12,78 @@ Cámara IP --RTSP--> go2rtc --MJPEG--> iPhone 8 (YOLOv8n Core ML)
                                             |
                                             | POST /api/v1/eventos
                                             v
-                                     PC i5 (FastAPI + VLM)
+                                     PC i5 (FastAPI + VLM local)
 ```
 
-## Piezas
+## Estado, sin adornos
 
-| Carpeta | Qué es |
+| Parte | Estado |
 |---|---|
-| [ios/](ios/) | App SwiftUI para iPhone 8 (iOS 16): video, detección, overlay, red |
-| [supervisor/](supervisor/) | Servicio FastAPI + VLM local + reglas + evidencia |
-| [tools/](tools/) | Exportación del modelo, configuración de go2rtc |
-| [docs/](docs/) | Arquitectura, protocolo, ADRs y runbook |
+| Supervisor (FastAPI + VLM + reglas + evidencia) | ✅ **56 pruebas**, probado con un VLM real |
+| Gateway RTSP → MJPEG | ✅ verificado con video sintético (49 frames / 5 s) |
+| Integración extremo a extremo | ✅ verificado, 69 frames / 3 eventos |
+| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ⚠️ **escrita, nunca compilada** |
+| CI (6 trabajos, export Core ML + `.ipa`) | ⚠️ validado con actionlint, **nunca ejecutado** |
+| Instalación en el iPhone 8 | ❌ **bloqueada** (falta Apple ID) |
 
-## Empezar
+El detalle de qué se ejecutó y qué no está en
+**[docs/verificacion.md](docs/verificacion.md)**. Es el documento que hay que leer
+antes de confiar en esto.
 
-1. Lee [docs/runbook.md](docs/runbook.md): el orden importa.
-2. Levanta el supervisor: `cd supervisor && uvicorn app.main:app --host 0.0.0.0 --port 8080`
-3. Compila la app en GitHub Actions y fírmala con Sideloadly ([ADR 0001](docs/adr/0001-build-sin-mac.md)).
-4. Configura las dos URLs en el engranaje de la app.
+## Probarlo en un minuto (sin cámara ni iPhone)
 
-## Decisiones de diseño
+```powershell
+.\tools\laboratorio.ps1
+```
 
-- [ADR 0001](docs/adr/0001-build-sin-mac.md) — compilar y firmar sin Mac.
-- [ADR 0002](docs/adr/0002-supervisor-local.md) — reglas instantáneas + VLM diferido.
-- [ADR 0003](docs/adr/0003-video-y-modelo-iphone8.md) — MJPEG/WebRTC y FP16 en el A11.
-- [ADR 0004](docs/adr/0004-deteccion-mlmodel-directo.md) — detección con `MLModel` directo y decodificación del pipeline.
+Levanta un stream sintético, el gateway y el supervisor, y muestra las URLs. Es la
+forma más rápida de ver el sistema funcionando.
 
-## Estado
+Para el camino RTSP de verdad (el de tu cámara), ver
+[docs/runbook.md](docs/runbook.md#probar-el-camino-rtsp-verificado).
 
-MVP escrito y supervisor probado (17 tests). Pendiente: compilar en CI, instalar en
-el dispositivo y probar con la cámara real. Ver [AGENTS.md](AGENTS.md).
+## Lo que falta, y son tres cosas tuyas
+
+```powershell
+# 1. Compilar (gratis, repositorio público)
+.\tools\gh\bin\gh.exe auth login
+.\tools\publicar.ps1
+
+# 2. Instalar en el iPhone 8
+#    iTunes + iCloud de Apple, Sideloadly, Apple ID gratuito
+#    ver docs/runbook.md
+
+# 3. Configurar la cámara
+#    editar tools\go2rtc.yaml con usuario, clave, IP y ruta del stream
+```
+
+Sin el paso 1, todo lo relativo a la app iOS es código sin ejecutar. Es la deuda
+grande del proyecto y está concentrada en un solo sitio.
+
+## Estructura
+
+| Carpeta | Qué hay |
+|---|---|
+| [ios/](ios/) | App SwiftUI: stream MJPEG, detector Core ML, overlay, eventos, clips |
+| [supervisor/](supervisor/) | FastAPI + VLM local + reglas + evidencia |
+| [tools/](tools/) | Laboratorio, verificadores, exportación, empaquetado |
+| [docs/](docs/) | Arquitectura, protocolo, ADRs, runbook, mediciones |
+
+## Documentación
+
+- **[docs/verificacion.md](docs/verificacion.md)** — qué está probado y qué no.
+- **[docs/runbook.md](docs/runbook.md)** — de cero a la app instalada.
+- **[docs/operacion.md](docs/operacion.md)** — uso diario y diagnóstico.
+- **[docs/protocolo.md](docs/protocolo.md)** — contrato iPhone ↔ supervisor.
+- **[docs/mediciones.md](docs/mediciones.md)** — números reales, no estimaciones.
+- **[docs/fine-tuning.md](docs/fine-tuning.md)** — clases propias con tu 3060.
+- **[docs/triage-ci.md](docs/triage-ci.md)** — si el primer build falla.
+- **Decisiones:** [ADR 0001](docs/adr/0001-build-sin-mac.md) (compilar sin Mac) ·
+  [0002](docs/adr/0002-supervisor-local.md) (reglas + VLM) ·
+  [0003](docs/adr/0003-video-y-modelo-iphone8.md) (video y FP16) ·
+  [0004](docs/adr/0004-deteccion-mlmodel-directo.md) (detección con `MLModel`).
+
+## Privacidad
+
+Nada sale de tu red. El video se procesa en el teléfono y las descripciones en tu
+PC. No hay servicios en la nube en el camino de los datos.

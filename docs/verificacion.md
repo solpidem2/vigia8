@@ -1,0 +1,67 @@
+# Verificación — qué está probado y cómo
+
+Registro honesto de lo que se ha ejecutado, con qué comando y con qué resultado.
+Última pasada: **2026-11-21**.
+
+## Probado ejecutando
+
+| Qué | Cómo se comprobó | Resultado |
+|---|---|---|
+| **56 pruebas del supervisor** | `python -m unittest discover -s tests` | OK (21,8 s) |
+| **VLM real** (llama.cpp + SmolVLM-256M) | `tools/probar_vlm_real.py` | `vision: true`, `fuente: vlm` 2/2, 3200 ms la primera, 14 ms con caché |
+| **Gateway MJPEG** | go2rtc 1.9.15 + mock | 39 frames JPEG en 4 s (~10 fps) |
+| **Gateway RTSP** | dos instancias go2rtc encadenadas | 49 frames JPEG en 5 s (~10 fps), sin pérdidas |
+| **Integración completa** | `tools/simular_iphone.py` | 69 frames, 69 JPEG, 3 eventos, 7 s |
+| **Evidencia en disco** | tras las pruebas | `evidence/<camara>/<fecha>/<evento>/{meta,frame,analisis}.json` |
+| **No-bloqueo ante VLM mudo** | `tests/test_cola.py` | respuesta en < 1,5 s, evidencia guardada igual |
+| **Enriquecido por WebSocket** | `tests/test_ws.py` | llega `tipo: enriquecido` |
+| **Sintaxis Swift** | `tools/verificar_swift.py` | 9 archivos, 0 problemas |
+| **Miembros de la UI** | `tools/verificar_miembros.py` | 36 usos, todos declarados |
+| **Decodificación YOLO** | `tools/verificar_detector.py --autoprueba` | 9/9 (iou, letterbox, nms) |
+| **Workflow de CI** | `actionlint 1.7.12` | 0 errores, 6 trabajos |
+| **Paquete del supervisor** | extraer + importar | 12 endpoints cargados |
+| **Python sintaxis** | `python -m compileall` | 0 errores |
+
+Los verificadores de Swift y de miembros **se validan a sí mismos** (`--autoprueba`):
+se les da código roto a propósito y deben detectarlo. Un vérificador que siempre
+dice «ok» no vale nada.
+
+## No probado (y por qué)
+
+| Qué | Por qué no | Riesgo |
+|---|---|---|
+| Compilación del Swift | no hay Mac ni CI ejecutado | **alto**: 1.100 líneas nunca compiladas |
+| Instalación en el iPhone 8 | falta Apple ID + Sideloadly | medio: el proceso está documentado |
+| Detección real en el dispositivo | depende de lo anterior | alto: rendimiento del A11 por medir |
+| Handshake con la cámara | falta URL y credenciales | bajo: transporte verificado |
+| Core ML en el A11 | necesita el `.ipa` | medio: FPS y térmica estimados |
+| Clips MP4 | código sin compilar | medio |
+| Qwen2-VL-2B en el i5 | falta acceso a ese equipo | bajo: el circuito ya funcionó con 256M |
+
+## Cómo repetir todo
+
+```powershell
+# 1. Sintaxis y coherencia del Swift
+.\supervisor\.venv\Scripts\python.exe tools\verificar_swift.py --autoprueba
+.\supervisor\.venv\Scripts\python.exe tools\verificar_swift.py
+.\supervisor\.venv\Scripts\python.exe tools\verificar_miembros.py --autoprueba
+.\supervisor\.venv\Scripts\python.exe tools\verificar_miembros.py
+
+# 2. Matemática del detector
+.\supervisor\.venv\Scripts\python.exe tools\verificar_detector.py --autoprueba
+
+# 3. Pruebas del supervisor
+cd supervisor ; .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+# 4. Workflow
+.\tools\actionlint\actionlint.exe -no-color .github\workflows\ios.yml
+
+# 5. Sistema completo sin cámara
+.\tools\laboratorio.ps1
+```
+
+## Lo que este documento no puede decir
+
+Ninguna de estas comprobaciones sustituye a ejecutar la app en el teléfono. Todo lo
+relativo al iPhone y a Core ML es **código escrito con cuidado, no código probado**.
+La diferencia importa y conviene no olvidarla al leer el resto de la documentación.
