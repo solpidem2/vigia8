@@ -54,16 +54,16 @@ final class MotorVigia: ObservableObject {
         framesEnVentana = 0
 
         fuente.alRecibir = { [weak self] imagen in
-            Task { @MainActor [weak self] in self?.recibir(imagen) }
+            Task { @MainActor in self?.recibir(imagen) }
         }
         fuente.alFallar = { [weak self] mensaje in
-            Task { @MainActor [weak self] in
+            Task { @MainActor in
                 self?.estado = "stream caído"
                 self?.aviso = mensaje
             }
         }
         fuente.alProgreso = { [weak self] total in
-            Task { @MainActor [weak self] in self?.frames = total }
+            Task { @MainActor in self?.frames = total }
         }
         fuente.iniciar(url: url)
 

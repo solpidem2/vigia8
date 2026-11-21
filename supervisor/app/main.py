@@ -35,13 +35,16 @@ def _respuesta(
     modelo: str,
     pendiente: bool = False,
 ) -> RespuestaEvento:
+    # Con fuente "reglas" ningún modelo evaluó el frame: la confianza del
+    # detector no es una confianza del VLM y no debe presentarse como tal.
+    confianza = 0.0 if fuente == "reglas" else analisis.confianza
     return RespuestaEvento(
         evento_id=meta.evento_id,
         descripcion=analisis.descripcion,
         riesgo=analisis.riesgo,
         motivo=analisis.motivo,
         accion_sugerida=analisis.accion_sugerida,
-        confianza_modelo=analisis.confianza,
+        confianza_modelo=confianza,
         fuente=fuente,  # type: ignore[arg-type]
         latencia_ms=latencia_ms,
         modelo=modelo,
