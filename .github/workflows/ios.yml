@@ -58,6 +58,37 @@ jobs:
           python tools/verificar_swift.py --autoprueba
           python tools/verificar_swift.py
 
+  verificar-detector:
+    name: Contrato del detector (ONNX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Torch en CPU (evita los 2,5 GB de CUDA)
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Dependencias
+        run: pip install ultralytics onnx onnxruntime numpy pillow
+
+      - name: Autoprueba de la matemática
+        run: python tools/verificar_detector.py --autoprueba
+
+      - name: Comparar la decodificación propia con Ultralytics
+        run: python tools/verificar_detector.py
+
+      - name: Guardar la imagen anotada
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: detecciones-verificadas
+          path: samples/detecciones_verificadas.png
+          if-no-files-found: ignore
+
   coreml:
     name: Exportar YOLOv8n a Core ML
     runs-on: macos-latest
@@ -103,6 +134,14 @@ jobs:
         with:
           name: yolov8n-coreml
           path: ios/Resources/
+
+      - name: Verificar el modelo descargado
+        run: |
+          ls -la ios/Resources/
+          if [ ! -d "ios/Resources/yolov8n.mlpackage" ]; then
+            echo "Falta ios/Resources/yolov8n.mlpackage: revisar el job coreml"
+            exit 1
+          fi
 
       - name: Instalar XcodeGen
         run: brew install xcodegen

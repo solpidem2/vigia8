@@ -36,6 +36,7 @@ final class MotorVigia: ObservableObject {
     private var inicioFps = Date()
     private var framesEnVentana = 0
     private var ultimoEnvio = Date.distantPast
+    private var diagnosticoModelo = ""
 
     // MARK: - Ciclo de vida
 
@@ -71,6 +72,7 @@ final class MotorVigia: ObservableObject {
         Task { [weak self] in
             guard let self else { return }
             await self.detector.preparar()
+            self.diagnosticoModelo = await self.detector.diagnostico
             await self.consultarSalud()
         }
         escucharAlertas()
@@ -94,6 +96,12 @@ final class MotorVigia: ObservableObject {
         grabador.agregar(datos)
         contadorFrames += 1
         framesEnVentana += 1
+
+        // Si el modelo carga pero no hay ni una detección en ~6 s, algo está mal
+        // (modelo sin metadatos Vision, umbral altísimo, escena vacía).
+        if aviso == nil, contadorFrames > 60, detecciones.isEmpty, !diagnosticoModelo.isEmpty {
+            aviso = "0 detecciones · salidas del modelo: \(diagnosticoModelo)"
+        }
 
         if Date().timeIntervalSince(inicioFps) >= 1 {
             fps = Double(framesEnVentana) / Date().timeIntervalSince(inicioFps)

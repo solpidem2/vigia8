@@ -12,6 +12,9 @@ actor Detector {
 
     private var modelo: VNCoreMLModel?
     private var errorCarga: String?
+    /// Nombres de las salidas del modelo. Sirve para diagnosticar en el HUD
+    /// cuando el modelo carga pero Vision no devuelve observaciones.
+    private(set) var diagnostico: String = ""
 
     /// Carga perezosa, una sola vez. Devuelve false si falló.
     @discardableResult
@@ -30,6 +33,9 @@ actor Detector {
             configuracion.computeUnits = .cpuAndNeuralEngine
             let ml = try MLModel(contentsOf: url, configuration: configuracion)
             modelo = try VNCoreMLModel(for: ml)
+
+            let salidas = ml.modelDescription.outputDescriptionsByName.keys.sorted()
+            diagnostico = salidas.joined(separator: "+")
             return true
         } catch {
             errorCarga = "Core ML no pudo cargar el modelo: \(error.localizedDescription)"
