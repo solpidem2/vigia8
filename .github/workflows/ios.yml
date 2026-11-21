@@ -32,6 +32,12 @@ jobs:
           curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz | tar -xz actionlint
           ./actionlint -color
 
+      - name: Enlaces de la documentación
+        run: |
+          pip install --quiet tree-sitter tree-sitter-swift
+          python tools/verificar_enlaces.py --autoprueba
+          python tools/verificar_enlaces.py
+
   pruebas-supervisor:
     name: Pruebas del supervisor
     runs-on: ubuntu-latest
