@@ -30,6 +30,7 @@ xcuserdata/
 # Herramientas descargadas
 tools/ffmpeg/
 tools/go2rtc.exe
+tools/gh/
 
 # Sistema
 .DS_Store

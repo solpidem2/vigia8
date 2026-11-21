@@ -78,10 +78,19 @@ Colocar el resultado en `ios/Resources/yolov8n.mlpackage` para una compilación 
 
 ## 4. Compilar
 
+La primera vez hay que autenticarse y crear el repositorio:
+
+```powershell
+.\tools\gh\bin\gh.exe auth login          # GitHub.com → HTTPS → navegador
+.\tools\publicar.ps1                      # crea el repo público y lanza el build
+```
+
+Después, cada iteración:
+
 ```powershell
 git add . ; git commit -m "..." ; git push
-gh run watch
-gh run download -n vigia8-ipa -D .\out
+.\tools\gh\bin\gh.exe run watch
+.\tools\gh\bin\gh.exe run download -n vigia8-ipa -D .\out
 ```
 
 Si el workflow falla, revisar que `IPHONEOS_DEPLOYMENT_TARGET=16.0` y
