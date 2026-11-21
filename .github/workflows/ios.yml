@@ -20,6 +20,44 @@ env:
   IOS_TARGET: "16.0"
 
 jobs:
+  pruebas-supervisor:
+    name: Pruebas del supervisor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias
+        working-directory: supervisor
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar pruebas
+        working-directory: supervisor
+        run: python -m unittest discover -s tests -v
+
+  sintaxis-swift:
+    name: Sintaxis Swift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencias
+        run: pip install "tree-sitter>=0.23" tree-sitter-swift
+
+      - name: Comprobar sintaxis de ios/Sources
+        run: |
+          python tools/verificar_swift.py --autoprueba
+          python tools/verificar_swift.py
+
   coreml:
     name: Exportar YOLOv8n a Core ML
     runs-on: macos-latest
@@ -48,7 +86,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: yolov8n-coreml
-          path: models/**/*.mlpackage
+          # El .mlpackage es un DIRECTORIO: se sube la carpeta completa.
+          path: models/
           if-no-files-found: error
 
   build:
@@ -75,7 +114,6 @@ jobs:
       - name: Compilar
         working-directory: ios
         run: |
-          set -o pipefail
           xcodebuild \
             -project "${PROJECT_NAME}.xcodeproj" \
             -scheme "${SCHEME}" \
@@ -86,15 +124,21 @@ jobs:
             IPHONEOS_DEPLOYMENT_TARGET="${IOS_TARGET}" \
             PRODUCT_BUNDLE_IDENTIFIER="${BUNDLE_ID}" \
             SWIFT_VERSION=5.0 \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | xcbeautify || build_failed=1
+            build
 
       - name: Empaquetar IPA sin firmar
         run: |
+          APP="ios/build/Build/Products/Release-iphoneos/${PROJECT_NAME}.app"
+          if [ ! -d "$APP" ]; then
+            echo "No se generó $APP"
+            exit 1
+          fi
           mkdir -p Payload
-          cp -R "ios/build/Build/Products/Release-iphoneos/${PROJECT_NAME}.app" Payload/
+          cp -R "$APP" Payload/
           zip -qry "${PROJECT_NAME}.ipa" Payload
           ls -lh "${PROJECT_NAME}.ipa"
 
