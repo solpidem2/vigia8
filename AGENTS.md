@@ -27,6 +27,10 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo),
   **0004 (detección con `MLModel` directo, no Vision)**.
+- **VLM real verificado**: `llama-server` b12600 + SmolVLM-256M-Q8_0 con el
+  supervisor. `vision: true`, primera respuesta 3200 ms, segunda 14 ms (caché),
+  `fuente: "vlm"` 2/2. Calidad insuficiente para producción (ver
+  [docs/mediciones.md](docs/mediciones.md)).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 48 pruebas del supervisor.

@@ -40,6 +40,21 @@ Los SmolVLM son más rápidos pero responden mejor en inglés: el prompt pide es
 explícito y, si la salida no es española, se marca `idioma: "en"` para no fingir
 calidad.
 
+## Medición real (2026-11-20)
+
+Probado con `llama-server` b12600 + **SmolVLM-256M-Q8_0** en el equipo de
+desarrollo (ver [mediciones](../mediciones.md)):
+
+- El circuito completo funciona: imagen → prompt → JSON validado → respuesta con
+  `fuente: "vlm"`, 2 de 2 veces.
+- Primera respuesta **3200 ms**, segunda **14 ms** (caché).
+- **Calidad insuficiente**: ante una escena con una persona, respondió
+  `"person"` / `"persona"`. Repite la clase del detector en vez de describir.
+
+Conclusión: el 256M sirve para validar la plomería, **no para producción**. En el
+i5 hay que usar Qwen2-VL-2B (Q4_K_M) si tiene 4 núcleos, o SmolVLM-500M/2.2B como
+mínimo.
+
 ## Consecuencias
 
 - La app **no bloquea** el pipeline de video esperando al VLM: timeout duro de 8 s
