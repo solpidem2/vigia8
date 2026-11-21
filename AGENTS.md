@@ -114,6 +114,9 @@ descarta el enriquecimiento.
 - Nada de credenciales en el repositorio: `.env` local + `.env.example`.
 - El modelo YOLOv8 se referencia por ruta configurable; no se hardcodea.
 - Idioma de UI y de documentación: español.
+- **Nunca `git add -A` sin mirar**: los binarios descargados (`.gguf`, llama.cpp,
+  actionlint) van a `.gitignore`. Ya pasó una vez: se versionaron 266 MB de modelos
+  y hubo que reescribir la historia. `.git` debe quedar en ~150 KB.
 
 ## Decisiones abiertas
 

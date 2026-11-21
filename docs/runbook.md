@@ -64,6 +64,11 @@ uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 1
 Probar: `http://<ip>:8080/api/v1/health`.
 
 El VLM es opcional al principio: sin él, todo funciona con reglas y `fuente: "reglas"`.
+Para levantarlo (llama.cpp + modelo GGUF) sigue
+[supervisor/README.md](../supervisor/README.md#2-levantar-el-vlm-proceso-aparte).
+
+> Los `.gguf` **no se versionan**: son 266 MB. Si `models/` está vacío, hay que
+> descargarlos otra vez con los comandos de ese README (~30 min a 150 KB/s).
 
 ## 3. Modelo Core ML
 
