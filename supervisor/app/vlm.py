@@ -77,7 +77,12 @@ class ClienteVLM:
         cuerpo = {
             "model": self.cfg.vlm_modelo,
             "temperature": 0.0,
-            "max_tokens": 160,
+            # Holgado: si el modelo "piensa" antes de responder, con 160 tokens se
+            # queda sin presupuesto y devuelve contenido vacío (observado en pruebas).
+            "max_tokens": 256,
+            # Los modelos con cadena de pensamiento (Qwen3, etc.) se saltan el
+            # razonamiento si el servidor soporta el parámetro; si no, se ignora.
+            "chat_template_kwargs": {"enable_thinking": False},
             "messages": [
                 {"role": "system", "content": PROMPT_SISTEMA},
                 {
@@ -108,6 +113,12 @@ class ClienteVLM:
 
         try:
             respuesta = await self._cliente.post("/v1/chat/completions", json=cuerpo)
+            if respuesta.status_code == 400:
+                # Servidores sin soporte de json_schema: reintento sin el formato.
+                alternativo = {k: v for k, v in cuerpo.items() if k != "response_format"}
+                respuesta = await self._cliente.post(
+                    "/v1/chat/completions", json=alternativo
+                )
             respuesta.raise_for_status()
             datos = respuesta.json()
             texto = datos["choices"][0]["message"]["content"]

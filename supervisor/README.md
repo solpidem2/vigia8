@@ -16,13 +16,30 @@ pip install -r requirements.txt
 
 ## 2. Levantar el VLM (proceso aparte)
 
-Descarga un `llama-server` con soporte multimodal (build oficial de llama.cpp):
+Descarga llama.cpp (build `win-cpu-x64` de los releases de `ggml-org/llama.cpp`) y
+descomprímelo en `tools/llama/`.
+
+Descarga el modelo y el proyector multimodal directamente de Hugging Face —es más
+fiable que `-hf`, que puede quedarse colgado sin mostrar progreso:
 
 ```powershell
-llama-server.exe -hf ggml-org/Qwen2-VL-2B-Instruct-GGUF:Q4_K_M `
-  -t 3 --prio 1 -c 4096 -np 1 --no-mmproj-offload `
-  --image-max-tokens 256 --jinja --port 9931 --alias vlm
+$base = 'https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main'
+curl.exe -L -C - -o models\SmolVLM-256M-Q8_0.gguf "$base/SmolVLM-256M-Instruct-Q8_0.gguf"
+curl.exe -L -C - -o models\mmproj-SmolVLM-256M-Q8_0.gguf "$base/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf"
 ```
+
+Arranque con los dos archivos explícitos:
+
+```powershell
+tools\llama\llama-server.exe `
+  -m models\SmolVLM-256M-Q8_0.gguf `
+  --mmproj models\mmproj-SmolVLM-256M-Q8_0.gguf `
+  -t 3 -c 4096 --jinja --port 9931 --host 127.0.0.1
+```
+
+`-t 3` deja un núcleo libre para el supervisor (ADR 0002). Comprueba que responde y
+que detecta visión: `curl http://127.0.0.1:9931/props` debe incluir
+`"vision": true`.
 
 ## 3. Levantar el supervisor
 
