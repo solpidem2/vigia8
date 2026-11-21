@@ -43,12 +43,13 @@ def main() -> int:
     from ultralytics import YOLO  # import tardío: solo existe en el runner
 
     weights = Path(args.weights)
-    if not weights.exists():
-        # Descarga automática de los pesos oficiales si no están versionados.
-        print(f"{weights} no existe, se descargará el modelo oficial.")
-        weights = Path(YOLO(str(weights)).ckpt_path)
-
-    model = YOLO(str(weights))
+    if weights.exists():
+        model = YOLO(str(weights))
+    else:
+        # Los pesos no se versionan: Ultralytics los descarga por nombre.
+        nombre = weights.name
+        print(f"{weights} no existe; se descarga el modelo oficial {nombre}")
+        model = YOLO(nombre)
     exported = model.export(
         format="coreml",
         imgsz=args.imgsz,

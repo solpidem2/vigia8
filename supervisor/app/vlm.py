@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 
 import httpx
 
@@ -45,8 +46,11 @@ class ClienteVLM:
         self.cfg = cfg
         self._cliente = httpx.AsyncClient(
             base_url=cfg.vlm_url.rstrip("/"),
-            timeout=httpx.Timeout(cfg.espera_vlm_s, connect=3.0),
+            timeout=httpx.Timeout(cfg.espera_vlm_s, connect=1.5),
         )
+        # Tras un fallo de conexión no reintentamos durante un rato: con un solo
+        # worker, cada intento contra un VLM caído retrasa la cola entera.
+        self._silencio_hasta = 0.0
 
     async def cerrar(self) -> None:
         await self._cliente.aclose()
@@ -60,6 +64,8 @@ class ClienteVLM:
 
     async def analizar(self, jpeg: bytes, meta: MetaEvento) -> Analisis | None:
         """Pide la descripción al VLM. None si no hay respuesta usable."""
+        if time.monotonic() < self._silencio_hasta:
+            return None
         contexto = {
             "clase_detectada": meta.clase,
             "confianza_detector": round(meta.confianza, 3),
@@ -105,7 +111,11 @@ class ClienteVLM:
             respuesta.raise_for_status()
             datos = respuesta.json()
             texto = datos["choices"][0]["message"]["content"]
-        except (httpx.HTTPError, KeyError, IndexError, ValueError):
+        except httpx.HTTPError:
+            # Sin servidor: silencio temporal para no penalizar cada evento.
+            self._silencio_hasta = time.monotonic() + 20.0
+            return None
+        except (KeyError, IndexError, ValueError):
             return None
 
         return _validar(texto)

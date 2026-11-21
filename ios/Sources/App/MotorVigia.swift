@@ -177,7 +177,8 @@ final class MotorVigia: ObservableObject {
         guard let url = ajustes.urlAlertas else { return }
         tareaAlertas = Task { [weak self] in
             guard let self else { return }
-            for await analisis in await self.cliente.alertas(url: url) {
+            let flujo = await self.cliente.alertas(url: url)
+            for await analisis in flujo {
                 await MainActor.run { self.registrar(analisis) }
             }
         }
