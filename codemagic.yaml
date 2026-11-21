@@ -1,0 +1,82 @@
+# Codemagic — plan B de compilación (no depende de la facturación de GitHub).
+#
+# Codemagic construye en sus propios Macs. Conectas el repositorio desde su panel
+# y detecta este archivo automáticamente.
+#
+# Produce un .ipa SIN FIRMAR, igual que el workflow de GitHub Actions: la firma se
+# hace luego en Windows con Sideloadly (ver docs/runbook.md).
+
+workflows:
+  ios-sin-firma:
+    name: Vigía 8 — IPA sin firmar
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      vars:
+        XCODE_PROJECT: Vigia8.xcodeproj
+        SCHEME: Vigia8
+        BUNDLE_ID: com.claudio.vigia8
+        IOS_TARGET: "16.0"
+      xcode: latest
+    scripts:
+      - name: Dependencias de Python
+        script: |
+          python3 -m venv "$HOME/venv"
+          source "$HOME/venv/bin/activate"
+          python -m pip install --upgrade pip
+          pip install "ultralytics" "coremltools>=9" "onnx" "numpy<=2.3.5"
+
+      - name: Exportar el modelo a Core ML
+        script: |
+          source "$HOME/venv/bin/activate"
+          mkdir -p models
+          python tools/export_coreml.py \
+            --weights models/yolov8n.pt \
+            --imgsz 640 \
+            --quantize 16 \
+            --out models
+
+      - name: Verificar el contrato del .mlpackage
+        script: |
+          source "$HOME/venv/bin/activate"
+          python tools/verificar_mlpackage.py models/yolov8n.mlpackage
+
+      - name: Instalar XcodeGen y generar el proyecto
+        script: |
+          brew install xcodegen
+          mkdir -p ios/Resources
+          cp -R models/yolov8n.mlpackage ios/Resources/
+          cd ios
+          xcodegen generate
+
+      - name: Compilar (sin firma)
+        script: |
+          cd ios
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET="$IOS_TARGET" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            SWIFT_VERSION=5.0 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empaquetar el IPA
+        script: |
+          APP="ios/build/Build/Products/Release-iphoneos/Vigia8.app"
+          if [ ! -d "$APP" ]; then echo "No se generó $APP"; exit 1; fi
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Vigia8.ipa Payload
+          ls -lh Vigia8.ipa
+
+    artifacts:
+      - Vigia8.ipa
+      - models/yolov8n.mlpackage
