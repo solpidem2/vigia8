@@ -125,5 +125,45 @@ class PruebasContrato(unittest.TestCase):
             self.assertTrue(datos["descripcion"])
 
 
+class PruebasZonaHoraria(unittest.TestCase):
+    """El iPhone manda UTC; la regla nocturna debe evaluarse en hora local."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.cliente = TestClient(app)
+        cls.cliente.__enter__()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.cliente.__exit__(None, None, None)
+
+    def test_conversion_utc_a_santiago(self) -> None:
+        from app.esquema import MetaEvento
+        from app.main import _a_hora_local
+
+        original = MetaEvento(
+            evento_id="evt_zona",
+            camara_id="cam01",
+            ts_dispositivo="2026-11-21T02:15:00Z",
+        )
+        local = _a_hora_local(original, "America/Santiago")
+        assert local.ts_dispositivo is not None
+        self.assertEqual((local.ts_dispositivo.day, local.ts_dispositivo.hour), (20, 23))
+
+    def test_utc_nocturno_pero_local_diurno(self) -> None:
+        """00:30 UTC = 21:30 en Santiago: todavía NO es horario nocturno."""
+        meta = json.loads(meta_como_swift())
+        meta["evento_id"] = "evt_zona_api"
+        meta["ts_dispositivo"] = "2026-11-21T00:30:00Z"
+        respuesta = self.cliente.post(
+            "/api/v1/eventos",
+            data={"meta": json.dumps(meta)},
+            files={"frame": ("frame.jpg", jpeg(), "image/jpeg")},
+        )
+        self.assertEqual(respuesta.status_code, 200, respuesta.text)
+        # Con la hora UTC mal interpretada esto daría "medio".
+        self.assertEqual(respuesta.json()["riesgo"], "bajo")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

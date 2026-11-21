@@ -7,24 +7,30 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 
 ## Estado
 
-- Fase: **MVP escrito** — supervisor probado (17 tests), app iOS con MJPEG + Core ML.
+- Fase: **MVP escrito y verificado en lo que no requiere hardware**.
 - Fecha de arranque: 2026-11-20.
 - Dueño: usuario (Claudio) + agente DSH como Lead.
 
-### Hecho
+### Hecho y verificado
 
-- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. 17 tests en verde.
-- `ios/` — app SwiftUI: stream MJPEG, detector Core ML, overlay, envío de eventos, WS.
+- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **33 tests en verde**
+  (incluye VLM contra `llama-server` falso, contrato Swift↔Python y zonas horarias).
+- Gateway **go2rtc 1.9.15 verificado** de punta a punta con un MJPEG sintético:
+  ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
+- **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
+  frames → POST → supervisor → evidencia en disco. 49 frames, 4 eventos, evidencia de 9 → 21 archivos.
+- `ios/` — app SwiftUI escrita: stream MJPEG, detector Core ML, overlay, eventos, WS.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo).
-- `.github/workflows/ios.yml` — exporta Core ML y compila `.ipa` sin firmar.
-- `docs/protocolo.md`, `docs/runbook.md`, `tools/go2rtc.yaml`, `tools/export_coreml.py`.
+- `.github/workflows/ios.yml`, `docs/protocolo.md`, `docs/runbook.md`, `docs/fine-tuning.md`.
 
-### Pendiente
+### Pendiente (bloqueado por hardware o por el usuario)
 
-- Compilar en CI (requiere subir el repo a GitHub).
-- Instalar en el iPhone 8 (requiere Apple ID + Sideloadly).
+- Compilar en CI — requiere subir el repo a GitHub (cuenta del usuario).
+- Instalar en el iPhone 8 — requiere Apple ID + Sideloadly.
+- Probar con la cámara RTSP real (URL y credenciales).
 - Levantar el VLM en la PC i5 y medir latencia real.
-- Implementar WebRTC/WHEP (fase 2; el MVP usa MJPEG).
+- Clips de video: hoy la evidencia son frames; grabar MP4 queda para fase 2.
+- WebRTC/WHEP (fase 2; el MVP usa MJPEG).
 
 ## Restricciones duras
 
@@ -48,7 +54,7 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
                         |  - decode HW          |
                         |  - YOLOv8n Core ML    |
                         |  - overlay + HUD      |
-                        |  - ring buffer clip   |
+                        |  - envío de eventos   |
                         +-----------+-----------+
                                     | HTTP POST /evento (JPEG + metadatos)
                                     | WebSocket /alertas (push)
@@ -98,7 +104,7 @@ descarta el enriquecimiento.
 ## Decisiones abiertas
 
 1. Versión exacta de iOS del iPhone 8.
-2. Ruta de compilación/firma (cuenta gratis + AltStore vs. cuenta de pago).
-3. Modelo concreto del supervisor (a la espera del benchmark en CPU).
-4. Dónde se guarda la evidencia (iPhone, PC o ambos).
-5. Credenciales y URL RTSP de la cámara real.
+2. Cuenta con la que se firma la app (Apple ID gratis + Sideloadly, o 99 USD/año).
+3. Cámara concreta: URL RTSP, códec (debe ser H.264) y zona horaria.
+4. Núcleos/RAM de la PC i5: decide entre Qwen2-VL-2B y SmolVLM-500M.
+5. Dónde se guarda la evidencia a largo plazo (hoy: solo en la PC, sin clips de video).

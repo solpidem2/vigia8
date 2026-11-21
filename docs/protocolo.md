@@ -21,6 +21,8 @@ Base URL configurable en la app: `http://<ip-del-supervisor>:8080`.
 
 Respuesta `201` con `{"camara_id": "cam01", "creada": true}`.
 El supervisor guarda la URL RTSP para poder pedir un frame fresco si lo necesita.
+`zona_horaria` (IANA) se usa para interpretar `ts_dispositivo` y para nombrar la
+carpeta de evidencia; por defecto `America/Santiago`.
 
 ## 2. Evento (iPhone → supervisor)
 
@@ -65,9 +67,16 @@ Respuesta `200`:
 ```
 
 `fuente` es `vlm` (análisis real) o `reglas` (fallback determinista).
+Con `fuente: "reglas"` el campo `confianza_modelo` vale **0.0**: ningún modelo
+evaluó la imagen y no debe presentarse la confianza del detector como si lo fuera.
 `pendiente: true` significa que la app ya recibió el riesgo por reglas y la
 descripción enriquecida llegará por WebSocket como `{"tipo": "enriquecido", ...}`.
 La app debe tratar la ausencia de campos como datos desconocidos, no como error.
+
+**Zonas horarias:** `ts_dispositivo` se envía en ISO8601 con zona (el iPhone usa
+`Z`, es decir UTC). El supervisor lo convierte a la `zona_horaria` de la cámara
+antes de aplicar la regla nocturna y de fechar la evidencia. Enviar hora local
+sin zona haría que la regla se dispare con 3 h de desfase.
 
 Errores: `503` si la cola del supervisor está saturada (la app no reintenta más de
 una vez y marca el evento como `sin_enriquecer`).

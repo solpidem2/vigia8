@@ -14,6 +14,7 @@ import io
 import time
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from PIL import Image
@@ -25,6 +26,23 @@ from .reglas import evaluar
 from .vlm import ClienteVLM
 
 ARRANQUE = time.time()
+
+# Zona usada si la cámara no está registrada. El iPhone manda ISO8601 en UTC
+# (`...Z`), así que sin esta conversión la regla nocturna se dispararía 3 h
+# corrida en Chile.
+ZONA_POR_DEFECTO = "America/Santiago"
+
+
+def _a_hora_local(meta: MetaEvento, zona: str) -> MetaEvento:
+    """Convierte `ts_dispositivo` a la zona de la cámara, si viene con zona."""
+    momento = meta.ts_dispositivo
+    if momento is None or momento.tzinfo is None:
+        return meta
+    try:
+        local = momento.astimezone(ZoneInfo(zona))
+    except Exception:
+        return meta
+    return meta.model_copy(update={"ts_dispositivo": local})
 
 
 def _respuesta(
@@ -115,6 +133,7 @@ class Supervisor:
 
         latencia = int((time.perf_counter() - inicio) * 1000)
         salida = _respuesta(meta, analisis, fuente, latencia, self.cfg.vlm_modelo)
+        self.contadores["eventos"] += 1
 
         try:
             self.almacen.guardar(meta, jpeg, analisis, fuente)
@@ -210,6 +229,11 @@ async def recibir_evento(
         datos_meta = MetaEvento.model_validate_json(meta)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"meta inválida: {exc}") from exc
+
+    zona = sup.camaras.get(datos_meta.camara_id, {}).get(
+        "zona_horaria", ZONA_POR_DEFECTO
+    )
+    datos_meta = _a_hora_local(datos_meta, zona)
 
     crudo = await frame.read()
     if not crudo:
