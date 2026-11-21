@@ -101,15 +101,28 @@ socket cae, la app sigue operando con YOLO local.
 
 ## 4. Evidencia
 
-`POST /api/v1/evidencia/{evento_id}` · `multipart/form-data` con `clip` (MP4) o
-`frames[]` (JPEG). El supervisor escribe en disco:
+`POST /api/v1/evidencia/{evento_id}?camara_id=cam01` · `multipart/form-data`
+
+| Campo | Límite | Descripción |
+|---|---|---|
+| `clip` | 50 MB | MP4 del evento (pre-roll + post-roll) |
+| `frames` | 3 MB cada uno | frames JPEG adicionales |
+
+Los identificadores (`evento_id`, `camara_id`) se validan con
+`^[A-Za-z0-9_.-]{1,120}$` para que un `../` no escriba fuera de la carpeta de
+evidencia. El archivo se guarda **junto al frame del evento** si ya existe su
+carpeta; si no, se crea con la fecha actual.
 
 ```
 evidence/<camara_id>/<YYYY-MM-DD>/<evento_id>/
   meta.json
   frame.jpg
-  clip.mp4
+  clip.mp4          ← opcional
+  frame_000.jpg     ← opcionales
+  analisis.json
 ```
+
+Respuesta: `{"guardada": true, "evento_id": "...", "archivos": ["clip.mp4"]}`.
 
 ## 5. Salud y capacidad
 

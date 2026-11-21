@@ -100,6 +100,37 @@ class Almacen:
         )
 
     # --- evidencia ---------------------------------------------------------
+    def carpeta_evento(self, camara_id: str, evento_id: str) -> Path:
+        """Localiza (o crea) la carpeta del evento, sea cual sea su fecha."""
+        for carpeta_fecha in sorted(
+            (self.cfg.dir_evidencia / camara_id).glob("*"), reverse=True
+        ):
+            candidata = carpeta_fecha / evento_id
+            if candidata.is_dir():
+                return candidata
+        carpeta = (
+            self.cfg.dir_evidencia
+            / camara_id
+            / datetime.now().strftime("%Y-%m-%d")
+            / evento_id
+        )
+        carpeta.mkdir(parents=True, exist_ok=True)
+        return carpeta
+
+    def guardar_clip(self, camara_id: str, evento_id: str, datos: bytes) -> Path:
+        carpeta = self.carpeta_evento(camara_id, evento_id)
+        destino = carpeta / "clip.mp4"
+        destino.write_bytes(datos)
+        return destino
+
+    def guardar_frame_extra(
+        self, camara_id: str, evento_id: str, indice: int, datos: bytes
+    ) -> Path:
+        carpeta = self.carpeta_evento(camara_id, evento_id)
+        destino = carpeta / f"frame_{indice:03d}.jpg"
+        destino.write_bytes(datos)
+        return destino
+
     def guardar(
         self, meta: MetaEvento, jpeg: bytes, analisis: Analisis, fuente: str
     ) -> Path:

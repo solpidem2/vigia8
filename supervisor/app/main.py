@@ -11,12 +11,22 @@ from __future__ import annotations
 
 import asyncio
 import io
+import re
 import time
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from PIL import Image
 
 from .almacen import Almacen, huella, preparar_imagen
@@ -290,6 +300,53 @@ async def recibir_evento(
         )
 
     return resultado  # type: ignore[return-value]
+
+
+_PATRON_ID = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
+
+
+def _validar_id(valor: str, campo: str) -> str:
+    """Evita que un `evento_id` con "../" escriba fuera de la carpeta de evidencia."""
+    if not _PATRON_ID.match(valor) or valor in {".", ".."}:
+        raise HTTPException(status_code=422, detail=f"{campo} inválido")
+    return valor
+
+
+@app.post("/api/v1/evidencia/{evento_id}")
+async def subir_evidencia(
+    evento_id: str,
+    camara_id: str = Query(..., description="Identificador de la cámara"),
+    clip: UploadFile | None = File(None, description="Clip MP4 del evento"),
+    frames: list[UploadFile] | None = File(None, description="Frames JPEG adicionales"),
+) -> dict[str, Any]:
+    _validar_id(evento_id, "evento_id")
+    _validar_id(camara_id, "camara_id")
+
+    if clip is None and not frames:
+        raise HTTPException(status_code=422, detail="envía 'clip' o 'frames'")
+
+    sup = _sup()
+    guardados: list[str] = []
+
+    if clip is not None:
+        datos = await clip.read()
+        if not datos:
+            raise HTTPException(status_code=422, detail="clip vacío")
+        if len(datos) > 50 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="clip mayor de 50 MB")
+        ruta = sup.almacen.guardar_clip(camara_id, evento_id, datos)
+        guardados.append(ruta.name)
+
+    for indice, frame in enumerate(frames or []):
+        datos = await frame.read()
+        if not datos:
+            continue
+        if len(datos) > 3 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="frame mayor de 3 MB")
+        ruta = sup.almacen.guardar_frame_extra(camara_id, evento_id, indice, datos)
+        guardados.append(ruta.name)
+
+    return {"guardada": True, "evento_id": evento_id, "archivos": guardados}
 
 
 @app.websocket("/ws/alertas")
