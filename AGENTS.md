@@ -13,8 +13,9 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 
 ### Hecho y verificado
 
-- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **33 tests en verde**
-  (incluye VLM contra `llama-server` falso, contrato Swift↔Python y zonas horarias).
+- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **43 tests en verde**
+  (VLM contra `llama-server` falso, contrato Swift↔Python, zonas horarias,
+  registro persistente, purga, no-bloqueo ante VLM mudo y enriquecido por WebSocket).
 - Gateway **go2rtc 1.9.15 verificado** de punta a punta con un MJPEG sintético:
   ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
 - **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
