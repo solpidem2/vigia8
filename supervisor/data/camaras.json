@@ -1,0 +1,8 @@
+{
+  "cam01": {
+    "camara_id": "cam01",
+    "nombre": "Entrada",
+    "rtsp": "rtsp://x",
+    "zona_horaria": "America/Santiago"
+  }
+}

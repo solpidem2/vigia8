@@ -78,8 +78,15 @@ La app debe tratar la ausencia de campos como datos desconocidos, no como error.
 antes de aplicar la regla nocturna y de fechar la evidencia. Enviar hora local
 sin zona haría que la regla se dispare con 3 h de desfase.
 
-Errores: `503` si la cola del supervisor está saturada (la app no reintenta más de
-una vez y marca el evento como `sin_enriquecer`).
+Errores: solo por datos inválidos (`422` meta mal formada, `413` frame > 3 MB,
+`415` no es imagen). Si la cola está saturada o el VLM no contesta dentro de
+`VIGIA_ESPERA_APP_S`, la respuesta es **`200` con `fuente: "reglas"` y
+`pendiente: true`**: la app pinta el riesgo de inmediato y el enriquecido llega por
+WebSocket. Nunca se deja a la app esperando.
+
+Verificado en [test_cola.py](../supervisor/tests/test_cola.py): con un VLM que
+acepta la conexión y no responde, la app recibe respuesta en menos de 1,5 s y la
+evidencia se guarda igualmente en segundo plano.
 
 ## 3. Alertas push (supervisor → iPhone)
 
@@ -120,3 +127,22 @@ La app consulta `health` al arrancar para decidir si ofrece el enriquecimiento.
 - Envío del evento: solo cuando cambia la clase o cada 5 s por clase presente.
 - Espera máxima por la descripción: **8 s**; después se muestra `analizando…` y se
   actualiza el HUD cuando llegue (sin bloquear el video).
+
+## 7. Cámaras
+
+`GET /api/v1/camaras` devuelve el registro completo:
+
+```json
+[{"camara_id": "cam01", "nombre": "Entrada", "rtsp": "rtsp://...", "zona_horaria": "America/Santiago"}]
+```
+
+El registro se persiste en `supervisor/data/camaras.json` con escritura atómica:
+sobrevive a reinicios del servicio. Si la cámara no está registrada, se asume
+`America/Santiago`.
+
+## 8. Mantenimiento
+
+`POST /api/v1/mantenimiento/purgar` borra las carpetas de fecha anteriores a
+`VIGIA_RETENCION_DIAS` (por defecto 30) y devuelve cuántas eliminó. La purga
+también se ejecuta al arrancar el servicio, para que el disco no crezca sin límite.
+

@@ -23,14 +23,10 @@ from .almacen import Almacen, huella, preparar_imagen
 from .config import Config
 from .esquema import Analisis, MetaEvento, RespuestaEvento
 from .reglas import evaluar
+from .registro import ZONA_POR_DEFECTO, RegistroCamaras
 from .vlm import ClienteVLM
 
 ARRANQUE = time.time()
-
-# Zona usada si la cámara no está registrada. El iPhone manda ISO8601 en UTC
-# (`...Z`), así que sin esta conversión la regla nocturna se dispararía 3 h
-# corrida en Chile.
-ZONA_POR_DEFECTO = "America/Santiago"
 
 
 def _a_hora_local(meta: MetaEvento, zona: str) -> MetaEvento:
@@ -78,11 +74,14 @@ class Supervisor:
         self.cliente = ClienteVLM(cfg)
         self.almacen = Almacen(cfg)
         self.conexiones: set[WebSocket] = set()
-        self.camaras: dict[str, dict[str, Any]] = {}
+        self.camaras = RegistroCamaras(cfg.dir_datos)
         self._tarea: asyncio.Task[None] | None = None
         self.contadores = {"eventos": 0, "vlm": 0, "reglas": 0, "cache": 0}
 
     async def iniciar(self) -> None:
+        purgadas = self.almacen.purgar()
+        if purgadas:
+            print(f"[supervisor] evidencia purgada: {purgadas} días antiguos")
         self._tarea = asyncio.create_task(self._bucle(), name="supervisor-vlm")
 
     async def detener(self) -> None:
@@ -206,16 +205,22 @@ async def salud() -> dict[str, Any]:
 
 @app.post("/api/v1/camaras", status_code=201)
 async def registrar_camara(datos: dict[str, Any]) -> dict[str, Any]:
-    camara_id = str(datos.get("camara_id", "")).strip()
-    if not camara_id:
-        raise HTTPException(status_code=422, detail="camara_id obligatorio")
-    _sup().camaras[camara_id] = {
-        "camara_id": camara_id,
-        "nombre": datos.get("nombre", camara_id),
-        "rtsp": datos.get("rtsp"),
-        "zona_horaria": datos.get("zona_horaria", "America/Santiago"),
-    }
-    return {"camara_id": camara_id, "creada": True}
+    try:
+        entrada = _sup().camaras.registrar(datos)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"camara_id": entrada["camara_id"], "creada": True}
+
+
+@app.get("/api/v1/camaras")
+async def listar_camaras() -> list[dict[str, Any]]:
+    return _sup().camaras.todos()
+
+
+@app.post("/api/v1/mantenimiento/purgar")
+async def purgar_evidencia() -> dict[str, Any]:
+    borradas = _sup().almacen.purgar()
+    return {"dias_purgados": borradas, "retencion_dias": CFG.retencion_dias}
 
 
 @app.post("/api/v1/eventos", response_model=RespuestaEvento)
@@ -230,9 +235,7 @@ async def recibir_evento(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"meta inválida: {exc}") from exc
 
-    zona = sup.camaras.get(datos_meta.camara_id, {}).get(
-        "zona_horaria", ZONA_POR_DEFECTO
-    )
+    zona = sup.camaras.zona(datos_meta.camara_id)
     datos_meta = _a_hora_local(datos_meta, zona)
 
     crudo = await frame.read()

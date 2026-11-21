@@ -15,7 +15,7 @@ import io
 import json
 import shutil
 import time
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from PIL import Image
@@ -52,6 +52,29 @@ class Almacen:
         self.cfg = cfg
         self.cfg.dir_evidencia.mkdir(parents=True, exist_ok=True)
         self.cfg.dir_cache.mkdir(parents=True, exist_ok=True)
+
+    # --- retención ---------------------------------------------------------
+    def purgar(self, dias: int | None = None) -> int:
+        """Borra carpetas de fecha anteriores al límite. Devuelve cuántas quitó."""
+        limite_dias = self.cfg.retencion_dias if dias is None else dias
+        if limite_dias <= 0:
+            return 0
+        corte = date.today() - timedelta(days=limite_dias)
+        borradas = 0
+        for carpeta_camara in self.cfg.dir_evidencia.iterdir():
+            if not carpeta_camara.is_dir():
+                continue
+            for carpeta_fecha in carpeta_camara.iterdir():
+                if not carpeta_fecha.is_dir():
+                    continue
+                try:
+                    fecha = datetime.strptime(carpeta_fecha.name, "%Y-%m-%d").date()
+                except ValueError:
+                    continue
+                if fecha < corte:
+                    shutil.rmtree(carpeta_fecha, ignore_errors=True)
+                    borradas += 1
+        return borradas
 
     # --- caché -------------------------------------------------------------
     def _ruta_cache(self, clave: str) -> Path:

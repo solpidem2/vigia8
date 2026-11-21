@@ -38,6 +38,10 @@ class Config:
     dir_cache: Path
     ttl_cache_h: float
     imagen_max_lado: int
+    # Registro de cámaras y datos operativos (sobrevive a reinicios).
+    dir_datos: Path = RAIZ / "data"
+    # Días que se conserva la evidencia antes de purgarla.
+    retencion_dias: int = 30
 
     @classmethod
     def cargar(cls) -> "Config":
@@ -55,4 +59,6 @@ class Config:
             dir_cache=Path(_texto("VIGIA_DIR_CACHE", str(RAIZ / ".cache"))),
             ttl_cache_h=_numero("VIGIA_TTL_CACHE_H", 24.0),
             imagen_max_lado=int(_numero("VIGIA_IMAGEN_MAX_LADO", 448)),
+            dir_datos=Path(_texto("VIGIA_DIR_DATOS", str(RAIZ / "data"))),
+            retencion_dias=int(_numero("VIGIA_RETENCION_DIAS", 30)),
         )
