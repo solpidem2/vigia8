@@ -13,10 +13,10 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 
 ### Hecho y verificado
 
-- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **48 tests en verde**
+- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **56 tests en verde**
   (VLM contra `llama-server` falso, contrato Swift↔Python, zonas horarias,
-  registro persistente, purga, no-bloqueo ante VLM mudo, enriquecido por WebSocket
-  y subida de clips).
+  registro persistente, purga, no-bloqueo ante VLM mudo, enriquecido por WebSocket,
+  subida de clips y **control de calidad de descripciones**).
 - Gateway **go2rtc 1.9.15 verificado** de punta a punta con un MJPEG sintético:
   ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
 - **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
@@ -33,7 +33,7 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   [docs/mediciones.md](docs/mediciones.md)).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
-  iou/letterbox/nms. Ambos corren en el CI junto a las 48 pruebas del supervisor.
+  iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
 - CI con **6 trabajos**: lint-workflow (actionlint), pruebas-supervisor,
   sintaxis-swift, verificar-detector, coreml (macOS) y build (macOS).
   El YAML está validado con actionlint; **el CI nunca se ha ejecutado**.

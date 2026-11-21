@@ -62,11 +62,24 @@ Respuesta `200`:
   "fuente": "vlm",
   "latencia_ms": 6400,
   "modelo": "qwen2-vl-2b",
-  "pendiente": false
+  "pendiente": false,
+  "avisos": []
 }
 ```
 
 `fuente` es `vlm` (análisis real) o `reglas` (fallback determinista).
+`avisos` es una lista de cadenas legibles:
+
+| Aviso | Significado |
+|---|---|
+| `descripcion_pobre` | el modelo respondió pero no aporta información (repite la clase). Observado con SmolVLM-256M: `"person"`. |
+| `vlm_no_disponible` | se respondió con reglas porque el VLM falló o no está levantado |
+| `vlm_pendiente` | la descripción llegará por WebSocket |
+| `cola_llena` | el supervisor estaba saturado |
+
+La app muestra los avisos como advertencias discretas; **nunca** deben ocultarse:
+es preferible decir "descripción poco fiable" que presentar `"person"` como una
+descripción.
 Con `fuente: "reglas"` el campo `confianza_modelo` vale **0.0**: ningún modelo
 evaluó la imagen y no debe presentarse la confianza del detector como si lo fuera.
 `pendiente: true` significa que la app ya recibió el riesgo por reglas y la

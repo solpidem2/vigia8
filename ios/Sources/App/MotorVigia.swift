@@ -17,6 +17,8 @@ final class MotorVigia: ObservableObject {
     @Published var motivo = ""
     @Published var descripcion = ""
     @Published var accion = ""
+    /// El supervisor avisó de que la descripción no aporta información.
+    @Published var descripcionPobre = false
     @Published var estado = "detenido"
     @Published var fps: Double = 0
     @Published var msInferencia: Double = 0
@@ -196,6 +198,7 @@ final class MotorVigia: ObservableObject {
         accion = analisis.accionSugerida
         riesgo = analisis.riesgo
         motivo = analisis.motivo
+        descripcionPobre = analisis.descripcionPobre
         historial.insert(analisis, at: 0)
         if historial.count > 20 { historial.removeLast() }
     }

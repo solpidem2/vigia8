@@ -59,6 +59,8 @@ class PruebasAPI(unittest.TestCase):
         self.assertIn(datos["fuente"], ("reglas", "vlm"))
         self.assertIn(datos["riesgo"], ("bajo", "medio", "alto"))
         self.assertTrue(datos["descripcion"])
+        if datos["fuente"] == "reglas":
+            self.assertIn("vlm_no_disponible", datos["avisos"])
 
     def test_meta_invalida(self) -> None:
         respuesta = self.cliente.post(

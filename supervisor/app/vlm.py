@@ -25,8 +25,9 @@ y sin explicaciones, con estas claves exactas:
  "accion_sugerida": string, "confianza": number}
 
 Reglas:
-- descripcion: 1 frase en español, máximo 25 palabras; qué se ve, cuántas
-  personas, qué hacen y objetos relevantes.
+- descripcion: 1 frase en español, entre 8 y 25 palabras; qué se ve, cuántas
+  personas, qué hacen y objetos relevantes. NO repitas solo la clase detectada:
+  describe la escena.
 - riesgo: bajo = actividad normal en zona permitida; medio = presencia no
   identificada, merodeo u objeto abandonado; alto = forcejeo, intrusión, caída,
   arma o persona en el suelo.

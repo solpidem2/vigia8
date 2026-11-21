@@ -61,6 +61,12 @@ descripciones útiles. Confirma lo que decía la investigación: en el i5 convie
 **Qwen2-VL-2B (Q4_K_M)** si el equipo tiene 4 núcleos, o como mínimo
 SmolVLM-500M/2.2B. El 256M solo sirve para verificar el circuito.
 
+**Consecuencia de producto:** a partir de esta medición el supervisor marca esas
+respuestas con el aviso `descripcion_pobre` (`supervisor/app/calidad.py`) y la app
+muestra "descripción poco fiable (modelo pequeño)" en lugar de presentar `"person"`
+como si describiera la escena. Cubierto por `tests/test_calidad.py` y
+`tests/test_ws.py::test_descripcion_pobre_llega_marcada`.
+
 ## Contrato HTTP observado
 
 - `POST /v1/chat/completions` con `response_format: {"type":"json_schema", ...}`

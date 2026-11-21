@@ -54,8 +54,9 @@ class _Manejador(BaseHTTPRequestHandler):
         if largo:
             self.rfile.read(largo)
         time.sleep(self.demora)  # simula el tiempo de inferencia en CPU
+        contenido = getattr(self.server, "contenido", json.dumps(ANALISIS))
         cuerpo = json.dumps(
-            {"choices": [{"message": {"content": json.dumps(ANALISIS)}}]}
+            {"choices": [{"message": {"content": contenido}}]}
         ).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -67,6 +68,7 @@ class _Manejador(BaseHTTPRequestHandler):
 class VLMLento:
     def __init__(self) -> None:
         self.servidor = ThreadingHTTPServer(("127.0.0.1", 0), _Manejador)
+        self.servidor.contenido = json.dumps(ANALISIS)  # type: ignore[attr-defined]
         self.hilo = threading.Thread(target=self.servidor.serve_forever, daemon=True)
 
     @property
@@ -85,9 +87,11 @@ class VLMLento:
 
 
 class PruebasWebSocket(unittest.TestCase):
-    def test_enriquecido_llega_por_websocket(self) -> None:
+    def _ejecutar(self, contenido: str):
+        """Lanza el flujo completo y devuelve (respuesta HTTP, mensaje del WS)."""
         original = modulo.CFG
         with VLMLento() as vlm, TemporaryDirectory() as tmp:
+            vlm.servidor.contenido = contenido  # type: ignore[attr-defined]
             modulo.CFG = replace(
                 original,
                 vlm_url=vlm.url,
@@ -118,15 +122,34 @@ class PruebasWebSocket(unittest.TestCase):
                         )
                         self.assertEqual(respuesta.status_code, 200, respuesta.text)
                         self.assertTrue(respuesta.json()["pendiente"])
-
-                        mensaje = ws.receive_json()
-                        self.assertEqual(mensaje["tipo"], "enriquecido")
-                        self.assertEqual(mensaje["evento_id"], "evt_ws_0001")
-                        self.assertEqual(mensaje["fuente"], "vlm")
-                        self.assertEqual(mensaje["riesgo"], "medio")
-                        self.assertIn("personas", mensaje["descripcion"])
+                        return respuesta, ws.receive_json()
             finally:
                 modulo.CFG = original
+
+    def test_enriquecido_llega_por_websocket(self) -> None:
+        _, mensaje = self._ejecutar(json.dumps(ANALISIS))
+        self.assertEqual(mensaje["tipo"], "enriquecido")
+        self.assertEqual(mensaje["evento_id"], "evt_ws_0001")
+        self.assertEqual(mensaje["fuente"], "vlm")
+        self.assertEqual(mensaje["riesgo"], "medio")
+        self.assertIn("personas", mensaje["descripcion"])
+        self.assertNotIn("descripcion_pobre", mensaje["avisos"])
+
+    def test_descripcion_pobre_llega_marcada(self) -> None:
+        """Caso real de SmolVLM-256M: devuelve solo la clase."""
+        pobre = {
+            "descripcion": "person",
+            "riesgo": "bajo",
+            "motivo": "persona",
+            "accion_sugerida": "Ninguna",
+            "confianza": 0.5,
+        }
+        respuesta, mensaje = self._ejecutar(json.dumps(pobre))
+        # La respuesta inmediata (reglas) avisa de que el VLM está pendiente.
+        self.assertIn("vlm_pendiente", respuesta.json()["avisos"])
+        # El enriquecido marca que la descripción no sirve.
+        self.assertEqual(mensaje["fuente"], "vlm")
+        self.assertIn("descripcion_pobre", mensaje["avisos"])
 
 
 if __name__ == "__main__":

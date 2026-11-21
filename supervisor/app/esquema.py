@@ -58,3 +58,5 @@ class RespuestaEvento(BaseModel):
     modelo: str
     idioma: str = "es"
     pendiente: bool = False
+    # Avisos legibles para la app: "descripcion_pobre", "vlm_no_disponible", etc.
+    avisos: list[str] = Field(default_factory=list)

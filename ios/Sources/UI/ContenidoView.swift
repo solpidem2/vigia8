@@ -202,6 +202,14 @@ struct TarjetaEstado: View {
                 Text(motor.descripcion)
                     .font(.callout)
                     .foregroundStyle(.white)
+                if motor.descripcionPobre {
+                    Label(
+                        "descripción poco fiable (modelo pequeño)",
+                        systemImage: "exclamationmark.bubble"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                }
             } else if !motor.motivo.isEmpty {
                 Text(motor.motivo)
                     .font(.callout)

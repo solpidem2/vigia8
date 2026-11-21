@@ -22,9 +22,12 @@ struct AnalisisRemoto: Decodable, Identifiable {
     let fuente: String
     let latenciaMs: Int
     let pendiente: Bool?
+    /// Avisos del supervisor: "descripcion_pobre", "vlm_no_disponible", ...
+    let avisos: [String]?
 
     var id: String { eventoId }
     var vieneDelModelo: Bool { fuente == "vlm" }
+    var descripcionPobre: Bool { avisos?.contains("descripcion_pobre") ?? false }
 }
 
 enum ErrorSupervisor: LocalizedError {

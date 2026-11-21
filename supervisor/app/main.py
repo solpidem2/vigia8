@@ -30,6 +30,7 @@ from fastapi import (
 from PIL import Image
 
 from .almacen import Almacen, huella, preparar_imagen
+from .calidad import descripcion_util
 from .config import Config
 from .esquema import Analisis, MetaEvento, RespuestaEvento
 from .reglas import evaluar
@@ -58,6 +59,7 @@ def _respuesta(
     latencia_ms: int,
     modelo: str,
     pendiente: bool = False,
+    avisos: list[str] | None = None,
 ) -> RespuestaEvento:
     # Con fuente "reglas" ningún modelo evaluó el frame: la confianza del
     # detector no es una confianza del VLM y no debe presentarse como tal.
@@ -73,6 +75,7 @@ def _respuesta(
         latencia_ms=latencia_ms,
         modelo=modelo,
         pendiente=pendiente,
+        avisos=avisos or [],
     )
 
 
@@ -141,7 +144,16 @@ class Supervisor:
                 self.almacen.cache_escribir(clave, analisis)
 
         latencia = int((time.perf_counter() - inicio) * 1000)
-        salida = _respuesta(meta, analisis, fuente, latencia, self.cfg.vlm_modelo)
+        avisos: list[str] = []
+        if fuente == "reglas":
+            avisos.append("vlm_no_disponible")
+        elif not descripcion_util(analisis.descripcion, meta.clase):
+            # Modelos pequeños devuelven JSON válido pero sin contenido útil.
+            avisos.append("descripcion_pobre")
+
+        salida = _respuesta(
+            meta, analisis, fuente, latencia, self.cfg.vlm_modelo, avisos=avisos
+        )
         self.contadores["eventos"] += 1
 
         try:
@@ -266,7 +278,13 @@ async def recibir_evento(
     # Saturación: respondemos rápido en vez de encolar sin límite.
     if sup.cola.full():
         return _respuesta(
-            datos_meta, reglas, "reglas", 0, CFG.vlm_modelo, pendiente=True
+            datos_meta,
+            reglas,
+            "reglas",
+            0,
+            CFG.vlm_modelo,
+            pendiente=True,
+            avisos=["cola_llena", "vlm_pendiente"],
         )
 
     jpeg = preparar_imagen(crudo, CFG.imagen_max_lado)
@@ -296,7 +314,13 @@ async def recibir_evento(
         # La app no espera más: devolvemos reglas y el enriquecido llegará por WS.
         latencia = int((time.perf_counter() - inicio) * 1000)
         return _respuesta(
-            datos_meta, reglas, "reglas", latencia, CFG.vlm_modelo, pendiente=True
+            datos_meta,
+            reglas,
+            "reglas",
+            latencia,
+            CFG.vlm_modelo,
+            pendiente=True,
+            avisos=["vlm_pendiente"],
         )
 
     return resultado  # type: ignore[return-value]
