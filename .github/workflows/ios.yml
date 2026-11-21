@@ -70,6 +70,11 @@ jobs:
           python tools/verificar_swift.py --autoprueba
           python tools/verificar_swift.py
 
+      - name: Comprobar miembros usados por la UI
+        run: |
+          python tools/verificar_miembros.py --autoprueba
+          python tools/verificar_miembros.py
+
   verificar-detector:
     name: Contrato del detector (ONNX)
     runs-on: ubuntu-latest
