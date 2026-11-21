@@ -28,6 +28,29 @@ http://<ip>:1984/api/stream.mjpeg?src=cam01
 **Requisito de la cámara:** H.264. Si solo entrega H.265, usar el substream H.264
 o activar la línea de transcodificación del `go2rtc.yaml`.
 
+### Probar el gateway sin cámara (verificado)
+
+Sirve para comprobar toda la cadena de video antes de tener la cámara conectada:
+
+```powershell
+# Terminal 1: MJPEG sintético
+.\supervisor\.venv\Scripts\python.exe tools\mock_mjpeg.py --puerto 8099
+
+# Terminal 2: go2rtc apuntando al mock
+.\tools\go2rtc.exe -config tools\go2rtc.test.yaml
+
+# Terminal 3: comprobar que el endpoint entrega frames
+curl.exe -s --max-time 4 -o $env:TEMP\probe.bin "http://127.0.0.1:1985/api/stream.mjpeg?src=test"
+```
+
+Resultado esperado (medido con go2rtc 1.9.15): **~10 fps**, unos 70 KB por frame,
+cabecera `--frame` + `Content-Type: image/jpeg`. Si el archivo crece y contiene
+marcadores `FF D8`, el camino de video está sano.
+
+Sustituye en `go2rtc.test.yaml` la fuente `http://127.0.0.1:8099/stream.mjpeg` por la
+URL RTSP real y el mismo comando prueba la cámara.
+
+
 ## 2. Supervisor
 
 ```powershell

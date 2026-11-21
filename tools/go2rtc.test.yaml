@@ -1,0 +1,12 @@
+# Configuración de go2rtc solo para pruebas locales (sin cámara).
+# Ingesta el MJPEG sintético de tools/mock_mjpeg.py y lo re-sirve, que es el
+# mismo camino que hará con la cámara real.
+log:
+  level: debug
+
+api:
+  listen: ":1985"
+
+streams:
+  test:
+    - http://127.0.0.1:8099/stream.mjpeg
