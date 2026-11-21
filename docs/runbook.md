@@ -50,6 +50,29 @@ marcadores `FF D8`, el camino de video está sano.
 Sustituye en `go2rtc.test.yaml` la fuente `http://127.0.0.1:8099/stream.mjpeg` por la
 URL RTSP real y el mismo comando prueba la cámara.
 
+### Probar el camino RTSP (verificado)
+
+Sin cámara, encadenando dos instancias: la primera publica el stream sintético por
+su servidor RTSP y la segunda lo consume **por RTSP**, igual que hará con la cámara.
+
+```powershell
+# Terminal 1: MJPEG sintético
+.\supervisor\.venv\Scripts\python.exe tools\mock_mjpeg.py --puerto 8099
+
+# Terminal 2: A — toma el MJPEG y lo publica por RTSP en :8554
+.\tools\go2rtc.exe -config tools\go2rtc.test.yaml
+
+# Terminal 3: B — consume rtsp://127.0.0.1:8554/test y sirve MJPEG en :1986
+.\tools\go2rtc.exe -config tools\go2rtc.rtsp.yaml
+
+# Terminal 4: comprobar
+curl.exe -s --max-time 5 -o $env:TEMP\rtsp.bin "http://127.0.0.1:1986/api/stream.mjpeg?src=test"
+```
+
+Resultado medido: **357 843 bytes y 49 frames JPEG en 5 s** (~10 fps, sin pérdidas).
+Ese es el transporte que usará la cámara; lo único que falta probar es el handshake
+con el modelo concreto (usuario, clave y ruta del stream).
+
 
 ## 2. Supervisor
 

@@ -25,6 +25,24 @@ Prueba con MJPEG sintético (`tools/mock_mjpeg.py`), 4 segundos de captura:
 | Cadencia | ~10 fps |
 | Formato | `multipart/x-mixed-replace`, cabecera `--frame` |
 
+### Camino RTSP (el de la cámara real)
+
+Dos instancias encadenadas, sin cámara:
+
+```
+mock MJPEG :8099 → go2rtc A (publica RTSP :8554) → go2rtc B (consume RTSP) → MJPEG :1986
+```
+
+| Métrica | Resultado |
+|---|---|
+| Bytes recibidos en 5 s | 357 843 |
+| Frames JPEG a través de RTSP | **49** (~10 fps) |
+| Cadencia | idéntica a la fuente: no se pierden frames |
+
+Esto valida el **transporte RTSP sobre TCP** y el cliente RTSP de go2rtc, que es
+exactamente lo que se usará con la cámara. Lo único no probado es el handshake
+contra un modelo concreto de cámara (credenciales, rutas `/Streaming/Channels/101`).
+
 ## Integración completa sin iPhone
 
 `tools/simular_iphone.py` contra go2rtc + supervisor (sin VLM):
@@ -37,6 +55,15 @@ Prueba con MJPEG sintético (`tools/mock_mjpeg.py`), 4 segundos de captura:
 | Evidencia escrita | 12 archivos nuevos |
 | Latencia con VLM caído (sin caché de fallo) | 1516–2050 ms |
 | Latencia con VLM caído (tras el arreglo) | **4–6 ms** |
+
+Y lo mismo **con RTSP en medio** (`go2rtc.rtsp.yaml`):
+
+| Métrica | Resultado |
+|---|---|
+| Frames leídos | 69 |
+| JPEG completos | 69 de 69 |
+| Eventos enviados | 3 en 7 s |
+| Latencia | 1524 ms la primera (VLM caído), 4 ms las siguientes |
 
 ## VLM real: llama.cpp + SmolVLM-256M
 

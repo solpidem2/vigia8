@@ -1,0 +1,20 @@
+# Segunda instancia de go2rtc, solo para verificar el camino RTSP.
+#
+# Instancia A (tools/go2rtc.test.yaml) toma el MJPEG sintético y lo publica por su
+# servidor RTSP. Esta instancia B lo consume por RTSP, igual que haría con una
+# cámara IP real, y lo vuelve a servir como MJPEG.
+#
+#   go2rtc.exe -config tools/go2rtc.test.yaml     # A: api :1985, rtsp :8554
+#   go2rtc.exe -config tools/go2rtc.rtsp.yaml     # B: api :1986
+#   curl "http://127.0.0.1:1986/api/stream.mjpeg?src=test"
+
+log:
+  level: info
+
+api:
+  listen: ":1986"
+
+streams:
+  test:
+    # Este es el camino que se usará con la cámara real: RTSP sobre TCP.
+    - rtsp://127.0.0.1:8554/test

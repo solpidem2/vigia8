@@ -34,4 +34,6 @@ repositorio.
 ## Configuración de go2rtc
 
 - `go2rtc.yaml` — plantilla para la cámara real (sustituir usuario, clave e IP).
-- `go2rtc.test.yaml` — apunta al MJPEG sintético del puerto 8099.
+- `go2rtc.test.yaml` — apunta al MJPEG sintético del puerto 8099 y publica RTSP en 8554.
+- `go2rtc.rtsp.yaml` — segunda instancia que **consume RTSP** y sirve MJPEG en 1986:
+  sirve para verificar el camino de la cámara sin cámara.
