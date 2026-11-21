@@ -34,8 +34,9 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 48 pruebas del supervisor.
-- CI con **5 trabajos**: pruebas-supervisor, sintaxis-swift, verificar-detector,
-  coreml (macOS) y build (macOS). *(Nunca ejecutado aún.)*
+- CI con **6 trabajos**: lint-workflow (actionlint), pruebas-supervisor,
+  sintaxis-swift, verificar-detector, coreml (macOS) y build (macOS).
+  El YAML está validado con actionlint; **el CI nunca se ha ejecutado**.
 
 ### Pendiente (bloqueado por hardware o por el usuario)
 
