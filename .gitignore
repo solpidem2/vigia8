@@ -15,7 +15,10 @@ evidence/*
 models/*.pt
 models/*.onnx
 models/*.mlpackage
+models/*.gguf
 ios/Resources/*.mlpackage
+supervisor/data/
+supervisor/.cache/
 
 # Build iOS
 ios/build/
@@ -31,6 +34,10 @@ xcuserdata/
 tools/ffmpeg/
 tools/go2rtc.exe
 tools/gh/
+tools/llama/
+tools/actionlint/
+*.log
+*.log.err
 
 # Sistema
 .DS_Store
