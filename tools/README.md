@@ -5,7 +5,9 @@ repositorio.
 
 | Archivo | Para qué sirve | Requisitos |
 |---|---|---|
+| `laboratorio.ps1` | Levanta **todo** en una máquina: MJPEG sintético + go2rtc + supervisor. Muestra las URLs que hay que poner en la app. | venv del supervisor, `go2rtc.exe` |
 | `verificar_swift.py` | Comprueba la **sintaxis** de `ios/Sources` sin macOS (tree-sitter). Atrapa llaves sin cerrar y declaraciones truncadas; no sustituye al compilador. | `tree-sitter`, `tree-sitter-swift` |
+| `verificar_mlpackage.py` | Verifica que el `.mlpackage` exportado cumple el contrato de la app (`image`, `confidence`, `coordinates`). Solo macOS. | `coremltools` |
 | `verificar_detector.py` | Exporta YOLOv8n a ONNX, decodifica la salida **a mano** y la compara con Ultralytics. Demuestra el layout `[1, 84, 8400]` y el mapeo de coordenadas. `--autoprueba` valida iou/letterbox/nms sin torch. | `torch`, `ultralytics`, `onnx`, `onnxruntime` |
 | `export_coreml.py` | Exporta el modelo a `.mlpackage` (solo macOS/Linux). Lo usa el CI. | `ultralytics[export-coreml]` |
 | `simular_iphone.py` | Consume el MJPEG del gateway y postea eventos al supervisor: prueba el sistema completo sin iPhone. | `httpx` |

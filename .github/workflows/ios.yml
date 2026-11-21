@@ -126,6 +126,10 @@ jobs:
             --quantize 16 \
             --out models
 
+      - name: Verificar el contrato del .mlpackage (ADR 0004)
+        run: |
+          python tools/verificar_mlpackage.py models/yolov8n.mlpackage
+
       - uses: actions/upload-artifact@v4
         with:
           name: yolov8n-coreml

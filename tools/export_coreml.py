@@ -50,13 +50,26 @@ def main() -> int:
         nombre = weights.name
         print(f"{weights} no existe; se descarga el modelo oficial {nombre}")
         model = YOLO(nombre)
-    exported = model.export(
-        format="coreml",
-        imgsz=args.imgsz,
-        nms=not args.sin_nms,   # NMS en el grafo: la app recibe cajas listas
-        quantize=args.quantize,  # 16 = FP16 (A11 es FP16-nativo), 8 = INT8
-        batch=1,
-    )
+    exported = None
+    try:
+        exported = model.export(
+            format="coreml",
+            imgsz=args.imgsz,
+            nms=not args.sin_nms,   # NMS en el grafo: la app recibe cajas listas
+            quantize=args.quantize,  # 16 = FP16 (A11 es FP16-nativo), 8 = INT8
+            batch=1,
+        )
+    except TypeError:
+        # Versiones de Ultralytics anteriores a `quantize`: half / int8.
+        print("aviso: esta versión de Ultralytics no acepta quantize; uso half/int8")
+        exported = model.export(
+            format="coreml",
+            imgsz=args.imgsz,
+            nms=not args.sin_nms,
+            half=args.quantize == 16,
+            int8=args.quantize == 8,
+            batch=1,
+        )
     print(f"Modelo exportado en: {exported}")
     return 0
 

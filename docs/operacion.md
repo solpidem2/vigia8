@@ -3,6 +3,27 @@
 Para el día a día, una vez instalado todo. La instalación está en
 [runbook.md](runbook.md).
 
+## Probar sin cámara (laboratorio)
+
+Una sola orden levanta el stream sintético, el gateway y el supervisor en la misma
+máquina:
+
+```powershell
+.\tools\laboratorio.ps1
+```
+
+Muestra las URLs que hay que poner en la app:
+
+```
+Stream para la app : http://<ip>:1985/api/stream.mjpeg?src=test
+Supervisor         : http://<ip>:8080
+Cámara             : test
+```
+
+Verificado: 30 frames JPEG en 3 s (~10 fps). Sirve para comprobar la app completa
+—video, detección, overlay, eventos— **sin cámara y sin la PC del supervisor**.
+`Ctrl+C` para parar los tres procesos.
+
 ## Arranque diario (PC del supervisor)
 
 Dos procesos, en este orden:
