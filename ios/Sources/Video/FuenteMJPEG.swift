@@ -9,8 +9,9 @@ import UIKit
 /// Se extraen los JPEG por sus marcadores SOI/EOI en lugar de parsear el
 /// `multipart`: es más tolerante con cámaras que recortan o reordenan cabeceras.
 final class FuenteMJPEG: NSObject {
-    /// Se llama en la cola interna del lector, a la frecuencia del stream.
-    var alRecibir: ((CGImage) -> Void)?
+    /// Se llama en la cola interna del lector con el frame decodificado y su JPEG
+    /// original (el JPEG se reutiliza para el buffer de clips, sin recomprimir).
+    var alRecibir: ((CGImage, Data) -> Void)?
     /// Se llama en la cola principal con el error si el stream cae.
     var alFallar: ((String) -> Void)?
     /// Se llama en la cola principal con cada fotograma decodificado.
@@ -70,7 +71,7 @@ final class FuenteMJPEG: NSObject {
                 contador += 1
                 let numero = contador
                 let callback = alRecibir
-                callback?(imagen)
+                callback?(imagen, datos)
                 DispatchQueue.main.async { [weak self] in self?.alProgreso?(numero) }
             }
 

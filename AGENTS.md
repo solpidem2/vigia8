@@ -13,14 +13,18 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 
 ### Hecho y verificado
 
-- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **43 tests en verde**
+- `supervisor/` — FastAPI + reglas + cliente VLM + caché + evidencia. **48 tests en verde**
   (VLM contra `llama-server` falso, contrato Swift↔Python, zonas horarias,
-  registro persistente, purga, no-bloqueo ante VLM mudo y enriquecido por WebSocket).
+  registro persistente, purga, no-bloqueo ante VLM mudo, enriquecido por WebSocket
+  y subida de clips).
 - Gateway **go2rtc 1.9.15 verificado** de punta a punta con un MJPEG sintético:
   ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
 - **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
   frames → POST → supervisor → evidencia en disco. 49 frames, 4 eventos, evidencia de 9 → 21 archivos.
-- `ios/` — app SwiftUI escrita: stream MJPEG, detector Core ML, overlay, eventos, WS.
+- `ios/` — app SwiftUI escrita: stream MJPEG, detector Core ML, overlay, eventos, WS,
+  y **clips MP4** (`GrabadorClip`: buffer circular de JPEG + `AVAssetWriter`) que se
+  suben al supervisor cuando el riesgo no es bajo. *(Sin compilar todavía: no hay Mac.)*
+- `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo).
 - `.github/workflows/ios.yml`, `docs/protocolo.md`, `docs/runbook.md`, `docs/fine-tuning.md`.
 
@@ -30,7 +34,7 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - Instalar en el iPhone 8 — requiere Apple ID + Sideloadly.
 - Probar con la cámara RTSP real (URL y credenciales).
 - Levantar el VLM en la PC i5 y medir latencia real.
-- Clips de video: hoy la evidencia son frames; grabar MP4 queda para fase 2.
+- Clips de video: código escrito en el iPhone, **nunca compilado**; falta la prueba real.
 - WebRTC/WHEP (fase 2; el MVP usa MJPEG).
 
 ## Restricciones duras
@@ -108,4 +112,4 @@ descarta el enriquecimiento.
 2. Cuenta con la que se firma la app (Apple ID gratis + Sideloadly, o 99 USD/año).
 3. Cámara concreta: URL RTSP, códec (debe ser H.264) y zona horaria.
 4. Núcleos/RAM de la PC i5: decide entre Qwen2-VL-2B y SmolVLM-500M.
-5. Dónde se guarda la evidencia a largo plazo (hoy: solo en la PC, sin clips de video).
+5. Retención: días de evidencia en la PC (hoy 30 por defecto) y en el iPhone (hoy los clips se borran tras subirse).

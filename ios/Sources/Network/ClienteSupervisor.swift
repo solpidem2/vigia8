@@ -104,6 +104,41 @@ actor ClienteSupervisor {
         return try decodificador.decode(AnalisisRemoto.self, from: datos)
     }
 
+    /// Sube el clip MP4 del evento (docs/protocolo.md §4).
+    func subirClip(base: URL, eventoID: String, camara: String, datos: Data) async throws {
+        var componentes = URLComponents(
+            url: base.appendingPathComponent("api/v1/evidencia/\(eventoID)"),
+            resolvingAgainstBaseURL: false
+        )
+        componentes?.queryItems = [URLQueryItem(name: "camara_id", value: camara)]
+        guard let url = componentes?.url else { throw ErrorSupervisor.urlInvalida }
+
+        let limite = "----Vigia8\(UUID().uuidString)"
+        var cuerpo = Data()
+        func texto(_ cadena: String) { cuerpo.append(Data(cadena.utf8)) }
+
+        texto("--\(limite)\r\n")
+        texto("Content-Disposition: form-data; name=\"clip\"; filename=\"clip.mp4\"\r\n")
+        texto("Content-Type: video/mp4\r\n\r\n")
+        cuerpo.append(datos)
+        texto("\r\n--\(limite)--\r\n")
+
+        var peticion = URLRequest(url: url)
+        peticion.httpMethod = "POST"
+        peticion.setValue(
+            "multipart/form-data; boundary=\(limite)",
+            forHTTPHeaderField: "Content-Type"
+        )
+        peticion.httpBody = cuerpo
+        peticion.timeoutInterval = 30
+
+        let (_, respuesta) = try await sesion.data(for: peticion)
+        guard let http = respuesta as? HTTPURLResponse else { throw ErrorSupervisor.urlInvalida }
+        guard (200...299).contains(http.statusCode) else {
+            throw ErrorSupervisor.respuesta(http.statusCode)
+        }
+    }
+
     /// Escucha el canal de alertas. Se reconecta con backoff exponencial.
     func alertas(url: URL) -> AsyncStream<AnalisisRemoto> {
         AsyncStream { continuacion in

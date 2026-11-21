@@ -28,6 +28,7 @@ final class MotorVigia: ObservableObject {
     private let detector = Detector()
     private let cliente = ClienteSupervisor()
     private let fuente = FuenteMJPEG()
+    private let grabador = GrabadorClip()
 
     private var tareaDeteccion: Task<Void, Never>?
     private var tareaAlertas: Task<Void, Never>?
@@ -53,8 +54,8 @@ final class MotorVigia: ObservableObject {
         inicioFps = Date()
         framesEnVentana = 0
 
-        fuente.alRecibir = { [weak self] imagen in
-            Task { @MainActor in self?.recibir(imagen) }
+        fuente.alRecibir = { [weak self] imagen, datos in
+            Task { @MainActor in self?.recibir(imagen, datos: datos) }
         }
         fuente.alFallar = { [weak self] mensaje in
             Task { @MainActor in
@@ -86,9 +87,11 @@ final class MotorVigia: ObservableObject {
 
     // MARK: - Pipeline
 
-    private func recibir(_ imagen: CGImage) {
+    private func recibir(_ imagen: CGImage, datos: Data) {
         if estado != "en vivo" { estado = "en vivo" }
         imagenActual = imagen
+        // El JPEG original alimenta el buffer de clips: sin recomprimir.
+        grabador.agregar(datos)
         contadorFrames += 1
         framesEnVentana += 1
 
@@ -144,12 +147,39 @@ final class MotorVigia: ObservableObject {
             fps: fps
         )
 
+        if riesgoLocal != "bajo" {
+            guardarYSubirClip(eventoID: meta.eventoID)
+        }
+
         do {
             let analisis = try await cliente.enviar(url: url, meta: meta, imagen: imagen)
             registrar(analisis)
         } catch {
             descripcion = ""
             accion = ""
+        }
+    }
+
+    /// Escribe el clip del buffer y lo sube. Todo en segundo plano.
+    private func guardarYSubirClip(eventoID: String) {
+        let camara = ajustes.camara
+        guard let base = URL(string: ajustes.urlSupervisor.trimmingCharacters(in: .whitespaces)) else {
+            return
+        }
+
+        grabador.guardar(eventoID: eventoID) { [weak self] archivo in
+            guard let self, let archivo else { return }
+            guard let datos = try? Data(contentsOf: archivo) else { return }
+
+            Task {
+                defer { try? FileManager.default.removeItem(at: archivo) }
+                try? await self.cliente.subirClip(
+                    base: base,
+                    eventoID: eventoID,
+                    camara: camara,
+                    datos: datos
+                )
+            }
         }
     }
 
