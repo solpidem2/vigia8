@@ -6,7 +6,7 @@ repositorio.
 | Archivo | Para qué sirve | Requisitos |
 |---|---|---|
 | `verificar_swift.py` | Comprueba la **sintaxis** de `ios/Sources` sin macOS (tree-sitter). Atrapa llaves sin cerrar y declaraciones truncadas; no sustituye al compilador. | `tree-sitter`, `tree-sitter-swift` |
-| `verificar_detector.py` | Exporta YOLOv8n a ONNX, decodifica la salida **a mano** y la compara con Ultralytics. Demuestra el layout `[1, 84, 8400]` y el mapeo de coordenadas. | `torch`, `ultralytics`, `onnx`, `onnxruntime` |
+| `verificar_detector.py` | Exporta YOLOv8n a ONNX, decodifica la salida **a mano** y la compara con Ultralytics. Demuestra el layout `[1, 84, 8400]` y el mapeo de coordenadas. `--autoprueba` valida iou/letterbox/nms sin torch. | `torch`, `ultralytics`, `onnx`, `onnxruntime` |
 | `export_coreml.py` | Exporta el modelo a `.mlpackage` (solo macOS/Linux). Lo usa el CI. | `ultralytics[export-coreml]` |
 | `simular_iphone.py` | Consume el MJPEG del gateway y postea eventos al supervisor: prueba el sistema completo sin iPhone. | `httpx` |
 | `mock_mjpeg.py` | Genera un stream MJPEG sintético con un objeto en movimiento. | `pillow` |

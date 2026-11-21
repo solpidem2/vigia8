@@ -26,7 +26,11 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   suben al supervisor cuando el riesgo no es bajo. *(Sin compilar todavía: no hay Mac.)*
 - `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo).
-- `.github/workflows/ios.yml`, `docs/protocolo.md`, `docs/runbook.md`, `docs/fine-tuning.md`.
+- **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
+  de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
+  iou/letterbox/nms. Ambos corren en el CI junto a las 48 pruebas del supervisor.
+- CI con **5 trabajos**: pruebas-supervisor, sintaxis-swift, verificar-detector,
+  coreml (macOS) y build (macOS). *(Nunca ejecutado aún.)*
 
 ### Pendiente (bloqueado por hardware o por el usuario)
 
