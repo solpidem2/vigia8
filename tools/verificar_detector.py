@@ -179,33 +179,37 @@ def main() -> int:
     clase = clase[mascara]
     confianza = confianza[mascara]
 
-    # cx,cy,w,h (píxeles del lienzo) -> x1,y1,x2,y2
+    # cx,cy,w,h (píxeles del lienzo) -> x1,y1,x2,y2 en el lienzo del modelo.
     cx, cy, ancho_caja, alto_caja = (
         cajas_cxcywh[:, 0],
         cajas_cxcywh[:, 1],
         cajas_cxcywh[:, 2],
         cajas_cxcywh[:, 3],
     )
-    cajas_xyxy = np.stack(
+    cajas_canvas = np.stack(
         [cx - ancho_caja / 2, cy - alto_caja / 2, cx + ancho_caja / 2, cy + alto_caja / 2],
         axis=1,
     )
 
-    # Deshacer el letterbox: quitar relleno y dividir por la escala.
+    # NMS por clase, como hace el modelo: sobre las cajas del lienzo, antes de
+    # deshacer el letterbox. Hacerlo después de recortar a la imagen cambiaba el
+    # IoU en las cajas del borde y fusionaba una detección de más.
+    conservadas: list[int] = []
+    for etiqueta in np.unique(clase):
+        indices = np.where(clase == etiqueta)[0]
+        for elegida in nms(cajas_canvas[indices], confianza[indices], args.iou):
+            conservadas.append(int(indices[elegida]))
+
+    # Deshacer el letterbox solo en las cajas supervivientes: quitar relleno,
+    # dividir por la escala y recortar a la imagen original.
+    cajas_xyxy = cajas_canvas[conservadas].copy()
     cajas_xyxy[:, [0, 2]] = (cajas_xyxy[:, [0, 2]] - pad_x) / escala
     cajas_xyxy[:, [1, 3]] = (cajas_xyxy[:, [1, 3]] - pad_y) / escala
     ancho, alto = imagen.size
     cajas_xyxy[:, [0, 2]] = np.clip(cajas_xyxy[:, [0, 2]], 0, ancho)
     cajas_xyxy[:, [1, 3]] = np.clip(cajas_xyxy[:, [1, 3]], 0, alto)
 
-    # NMS por clase, como hace el modelo exportado con nms=True.
-    conservadas: list[int] = []
-    for etiqueta in np.unique(clase):
-        indices = np.where(clase == etiqueta)[0]
-        for elegida in nms(cajas_xyxy[indices], confianza[indices], args.iou):
-            conservadas.append(int(indices[elegida]))
-
-    cajas_propias = cajas_xyxy[conservadas]
+    cajas_propias = cajas_xyxy
     clases_propias = clase[conservadas]
     conf_propias = confianza[conservadas]
     print(f"decodificado a mano: {len(cajas_propias)} detecciones")
