@@ -11,6 +11,7 @@ on:
       - "models/**"
       - ".github/workflows/ios.yml"
       - "tools/export_coreml.py"
+      - "tools/verificar_mlpackage.py"
   workflow_dispatch:
 
 env:

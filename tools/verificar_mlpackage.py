@@ -69,7 +69,8 @@ def main() -> int:
         forma = ""
         if salida.type.WhichOneof("Type") == "multiArrayType":
             tipo = salida.type.multiArrayType
-            if tipo.HasField("shape"):
+            # `shape` es un campo repetido: usar len(), no HasField().
+            if len(tipo.shape) > 0:
                 forma = str(list(tipo.shape))
             else:
                 forma = "rango " + str(
@@ -127,7 +128,7 @@ def main() -> int:
         tipo = salidas["coordinates"].type.WhichOneof("Type")
         if tipo == "multiArrayType":
             arreglo = salidas["coordinates"].type.multiArrayType
-            if arreglo.HasField("shape") and len(arreglo.shape) == 3:
+            if len(arreglo.shape) == 3:
                 print(f"\n  forma fija de coordinates: {list(arreglo.shape)}")
 
     print()
