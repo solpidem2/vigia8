@@ -22,14 +22,16 @@ Cámara IP --RTSP--> go2rtc --MJPEG--> iPhone 8 (YOLOv8n Core ML)
 | Supervisor (FastAPI + VLM + reglas + evidencia) | ✅ **56 pruebas**, probado con un VLM real |
 | Gateway RTSP → MJPEG | ✅ verificado con video sintético (49 frames / 5 s) |
 | Integración extremo a extremo | ✅ verificado, 69 frames / 3 eventos |
-| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ✅ **compilada en CI** (run `51251954617`, job build 5m55s) |
-| CI (6 trabajos en `solpidem2/vigia8`) | ✅ todo en verde: 56 tests, sintaxis, ONNX, Core ML y build Xcode |
-| IPA sin firmar | ✅ **`dist/Vigia8.ipa`** (5,79 MB; `com.claudio.vigia8`, iOS 16.0, 14 `mlmodelc`) |
+| App iOS (SwiftUI, 10 archivos) | ✅ compilada en CI (run `51251954617`); **fuente de video seleccionable** (cámara IP / trasera / frontal del iPhone), pendiente del rebuild `51391801674` |
+| CI (6 trabajos en `solpidem2/vigia8`) | ✅ 56 tests, sintaxis, ONNX, Core ML y build Xcode (run `51251954617`) |
+| IPA sin firmar | ✅ **`dist/Vigia8.ipa`** (5,79 MB, build sin la cámara del iPhone); nueva build en cola |
 | Instalación en el iPhone 8 | ❌ **pendiente** (requiere Apple ID + Sideloadly) |
 
 El detalle de qué se ejecutó y qué no está en
 **[docs/verificacion.md](docs/verificacion.md)**. Es el documento que hay que leer
 antes de confiar en esto.
+
+**Fuentes de video:** en Ajustes se elige entre **cámara IP (gateway MJPEG)**, **cámara trasera del iPhone** y **cámara frontal del iPhone**. En los dos modos de cámara del teléfono no se usa go2rtc; el detector, overlay y envío de eventos/frames al supervisor funcionan igual. El supervisor recibe eventos e imágenes (no video en vivo).
 
 ## Probarlo en un minuto (sin cámara ni iPhone)
 
