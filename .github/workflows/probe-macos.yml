@@ -1,0 +1,21 @@
+name: probe-macos
+
+# Sonda temporal: comprueba qué label de runner macOS consigue ejecutarse.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    name: Runner ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+    steps:
+      - name: Información de la máquina
+        run: |
+          uname -a
+          sw_vers
+          xcodebuild -version
