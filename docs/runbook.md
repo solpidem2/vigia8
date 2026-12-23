@@ -132,7 +132,7 @@ Si el workflow falla, revisar que `IPHONEOS_DEPLOYMENT_TARGET=16.0` y
 4. Conectar por USB y pulsar **Confiar**.
 5. Arrastrar `Vigia8.ipa` a Sideloadly, escribir el Apple ID, Start.
 6. iPhone: Ajustes → General → VPN y gestión de dispositivos → **Confiar** en el perfil.
-7. Abrir la app y configurar las dos URLs en el engranaje.
+7. Abrir la app y en el engranaje elegir la **Fuente de video**: cámara IP (con la URL MJPEG) o cámara trasera/frontal del iPhone (solo necesita la URL del supervisor). Con la cámara del iPhone concede el permiso de Cámara al aplicar.
 
 Caduca a los **7 días** con Apple ID gratuito. Se vuelve a firmar con Sideloadly
 (mantiene los datos porque el bundle id no cambia).

@@ -49,10 +49,13 @@ app muestra el riesgo pero no la descripción.
 ## En el iPhone
 
 1. Abrir **Vigía 8**.
-2. Engranaje → comprobar las dos URLs (supervisor y stream MJPEG).
-3. Aplicar. El indicador debe ponerse verde y aparecer el video.
+2. Engranaje → elegir **Fuente de video**:
+   - **Cámara IP (gateway MJPEG)**: rellenar también la URL del stream MJPEG;
+   - **Cámara trasera del iPhone** o **Cámara frontal del iPhone**: no hace falta URL de stream, solo la URL del supervisor.
+3. Aplicar. Si eliges la cámara del iPhone, concede el permiso **Cámara** cuando lo pida.
+    El indicador debe ponerse verde y aparecer el video.
 4. Dejar el teléfono enchufado y con la pantalla encendida: iOS no permite
-   decodificar video en segundo plano.
+   capturar video en segundo plano.
 
 ### Qué significa cada cosa en pantalla
 
