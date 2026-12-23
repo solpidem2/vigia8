@@ -36,9 +36,16 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
-- CI con **6 trabajos**: lint-workflow (actionlint), pruebas-supervisor,
-  sintaxis-swift, verificar-detector, coreml (macOS) y build (macOS).
-  El YAML está validado con actionlint; **el CI nunca se ha ejecutado**.
+- **CI ejecutado en `solpidem2/vigia8` (2026-12-23)**: `pruebas-supervisor` (56),
+  `sintaxis-swift`, `verificar-detector` (ONNX) y `coreml` en Ubuntu **en verde**.
+  El `.mlpackage` real devuelve salidas 2D `(N,80)` y `(N,4)`; `Detector.swift`
+  acepta 2D y 3D (antes asumía 3D y habría descartado todas las detecciones).
+  `Compilar app` (Xcode en `macos-15-intel`) no llegó a arrancar: GitHub canceló el
+  job a los 15 min con "not acquired by Runner of type hosted" (capacidad macOS);
+  reintento en cola. Plan B: `codemagic.yaml`.
+- Estructura del CI: `lint-workflow` (actionlint + enlaces), `pruebas-supervisor`,
+  `sintaxis-swift` + miembros, `verificar-detector`, `coreml` (Ubuntu) y `build`
+  (`macos-15-intel`, depende de `coreml`).
 
 ### Pendiente (bloqueado por hardware o por el usuario)
 
