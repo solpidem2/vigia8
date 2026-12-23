@@ -21,7 +21,9 @@ param(
     [string]$Visibilidad = 'public'
 )
 
-$ErrorActionPreference = 'Stop'
+# En PowerShell 5.1 los programas nativos escriben su salida normal en stderr y
+# con 'Stop' se convierte en excepción; controlamos los fallos con $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 $raiz = Split-Path -Parent $PSScriptRoot
 $gh = Join-Path $raiz 'tools\gh\bin\gh.exe'
 if (-not (Test-Path $gh)) { $gh = 'gh' }

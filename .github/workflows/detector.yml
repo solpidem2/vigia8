@@ -1,0 +1,36 @@
+name: detector-check
+
+# Chequeo rápido (solo Linux) de la decodificación de YOLO y del layout ONNX.
+# Separado de ios-build para iterar sin encolar trabajos de macOS.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/verificar_detector.py"
+      - ".github/workflows/detector.yml"
+  workflow_dispatch:
+
+jobs:
+  onnx:
+    name: Contrato del detector (ONNX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Torch en CPU
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Dependencias
+        run: pip install ultralytics onnx onnxruntime numpy pillow
+
+      - name: Autoprueba de la matemática
+        run: python tools/verificar_detector.py --autoprueba
+
+      - name: Comparar la decodificación propia con Ultralytics
+        run: python tools/verificar_detector.py
