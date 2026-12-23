@@ -146,12 +146,16 @@ actor Detector {
         else { return [] }
 
         let forma = confianza.shape.map { $0.intValue }
-        guard forma.count == 3, forma[0] == 1,
-              coordenadas.shape.count == 3, coordenadas.shape[0].intValue == 1
-        else { return [] }
+        let formaCaja = coordenadas.shape.map { $0.intValue }
+        // El pipeline de coremltools devuelve 2D: (N, clases) y (N, 4).
+        // Se acepta también 3D con batch 1 por si otra versión lo cambia.
+        let esTresD = forma.count == 3 && forma[0] == 1
+            && formaCaja.count == 3 && formaCaja[0] == 1
+        let esDosD = forma.count == 2 && formaCaja.count == 2
+        guard esTresD || esDosD else { return [] }
 
-        let cajas = forma[1]
-        let clases = forma[2]
+        let cajas = esTresD ? forma[1] : forma[0]
+        let clases = esTresD ? forma[2] : forma[1]
         // Modelo FP16/FP32: se lee por puntero cuando el tipo lo permite.
         let lectorConf = LectorMultiArray(confianza)
         let lectorCaja = LectorMultiArray(coordenadas)
@@ -161,7 +165,9 @@ actor Detector {
             var mejorClase = -1
             var mejorValor: Float = 0
             for clase in 0..<clases {
-                let valor = lectorConf.valor([0, indice, clase])
+                let valor = esTresD
+                    ? lectorConf.valor([0, indice, clase])
+                    : lectorConf.valor([indice, clase])
                 if valor > mejorValor {
                     mejorValor = valor
                     mejorClase = clase
@@ -169,10 +175,10 @@ actor Detector {
             }
             guard mejorClase >= 0, mejorValor >= umbral else { continue }
 
-            let cx = lectorCaja.valor([0, indice, 0])
-            let cy = lectorCaja.valor([0, indice, 1])
-            let ancho = lectorCaja.valor([0, indice, 2])
-            let alto = lectorCaja.valor([0, indice, 3])
+            let cx = esTresD ? lectorCaja.valor([0, indice, 0]) : lectorCaja.valor([indice, 0])
+            let cy = esTresD ? lectorCaja.valor([0, indice, 1]) : lectorCaja.valor([indice, 1])
+            let ancho = esTresD ? lectorCaja.valor([0, indice, 2]) : lectorCaja.valor([indice, 2])
+            let alto = esTresD ? lectorCaja.valor([0, indice, 3]) : lectorCaja.valor([indice, 3])
             guard ancho > 0, alto > 0 else { continue }
 
             // Normalizado al lienzo → píxeles del lienzo → píxeles de la imagen original.

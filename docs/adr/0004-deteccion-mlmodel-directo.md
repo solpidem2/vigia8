@@ -19,8 +19,14 @@ con:
 
 | Salida | Forma | Significado |
 |---|---|---|
-| `confidence` | `(1, N, clases)` | caja × clase, ya con NMS aplicado |
-| `coordinates` | `(1, N, 4)` | `x, y, ancho, alto` **normalizados al lienzo de entrada** |
+| `confidence` | `(N, clases)` | caja × clase, ya con NMS aplicado |
+| `coordinates` | `(N, 4)` | `x, y, ancho, alto` **normalizados al lienzo de entrada** |
+
+**Corrección tras ejecutar el CI (2026-12-23):** el `.mlpackage` real
+(Ultralytics 8.4.254 + coremltools 9.0) devuelve las salidas como **arrays 2D**
+`(N, 80)` y `(N, 4)`, con dimensión de cajas dinámica `(0..-1)`. El código
+original asumía 3D `(1, N, 80)` y habría descartado todas las detecciones sin
+error visible. Ahora el decodificador acepta ambas formas.
 
 `VNCoreMLRequest` solo rellena la imagen: no hay forma de pasar los dos umbrales,
 y la documentación del propio exportador los declara como entradas del pipeline.

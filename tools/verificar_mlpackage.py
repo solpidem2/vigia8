@@ -30,6 +30,8 @@ UMBRALES_ESPERADOS = {"iouThreshold", "confidenceThreshold"}
 
 
 def _tipo(nombre: str) -> str:
+    if not isinstance(nombre, str):
+        return str(nombre)
     return nombre.split(".")[-1]
 
 
