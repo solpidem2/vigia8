@@ -10,6 +10,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -70,7 +71,24 @@ def main() -> int:
             int8=args.quantize == 8,
             batch=1,
         )
-    print(f"Modelo exportado en: {exported}")
+    # Ultralytics escribe el .mlpackage junto a los pesos (aquí, en la raíz),
+    # no en --out. Se mueve a la carpeta pedida para que el artefacto y el
+    # verificador lo encuentren en models/.
+    exportado = Path(exported)
+    carpeta = Path(args.out)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destino = carpeta / exportado.name
+    if exportado.resolve() != destino.resolve():
+        if destino.exists():
+            if destino.is_dir():
+                shutil.rmtree(destino)
+            else:
+                destino.unlink()
+        shutil.move(str(exportado), str(destino))
+        exportado = destino
+        print(f"Movido a: {exportado}")
+
+    print(f"Modelo exportado en: {exportado}")
     return 0
 
 
