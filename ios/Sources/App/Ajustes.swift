@@ -1,6 +1,23 @@
 import Foundation
 import SwiftUI
 
+/// Origen del video que analiza la app.
+enum FuenteVideo: String, CaseIterable, Identifiable {
+    case ip
+    case trasera
+    case delantera
+
+    var id: String { rawValue }
+
+    var titulo: String {
+        switch self {
+        case .ip: return "Cámara IP (gateway MJPEG)"
+        case .trasera: return "Cámara trasera del iPhone"
+        case .delantera: return "Cámara frontal del iPhone"
+        }
+    }
+}
+
 /// Ajustes persistidos en `UserDefaults`. Todo se configura desde la app: no hay
 /// claves escritas en el código ni en el repositorio.
 @MainActor
@@ -9,6 +26,7 @@ final class Ajustes: ObservableObject {
         static let urlSupervisor = "vigia.urlSupervisor"
         static let urlMJPEG = "vigia.urlMJPEG"
         static let camara = "vigia.camara"
+        static let fuente = "vigia.fuente"
         static let intervalo = "vigia.intervalo"
         static let umbral = "vigia.umbral"
         static let enriquecer = "vigia.enriquecer"
@@ -31,6 +49,11 @@ final class Ajustes: ObservableObject {
         didSet { almacen.set(camara, forKey: Clave.camara) }
     }
 
+    /// Fuente de video: cámara IP (gateway MJPEG) o cámara del iPhone.
+    @Published var fuente: FuenteVideo {
+        didSet { almacen.set(fuente.rawValue, forKey: Clave.fuente) }
+    }
+
     /// Detecta 1 de cada N frames. En el A11, 2 es un buen equilibrio.
     @Published var intervalo: Int {
         didSet { almacen.set(intervalo, forKey: Clave.intervalo) }
@@ -49,6 +72,7 @@ final class Ajustes: ObservableObject {
         urlSupervisor = almacen.string(forKey: Clave.urlSupervisor) ?? "http://192.168.1.40:8080"
         urlMJPEG = almacen.string(forKey: Clave.urlMJPEG) ?? ""
         camara = almacen.string(forKey: Clave.camara) ?? "cam01"
+        fuente = FuenteVideo(rawValue: almacen.string(forKey: Clave.fuente) ?? "") ?? .ip
         intervalo = almacen.object(forKey: Clave.intervalo) as? Int ?? 2
         umbral = almacen.object(forKey: Clave.umbral) as? Double ?? 0.35
         enriquecer = almacen.object(forKey: Clave.enriquecer) as? Bool ?? true

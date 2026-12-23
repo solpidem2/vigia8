@@ -267,15 +267,27 @@ struct AjustesView: View {
         NavigationStack {
             Form {
                 Section("Conexiones") {
+                    Picker("Fuente de video", selection: $ajustes.fuente) {
+                        ForEach(FuenteVideo.allCases) { opcion in
+                            Text(opcion.titulo).tag(opcion)
+                        }
+                    }
+
                     TextField("Supervisor (http://ip:8080)", text: $ajustes.urlSupervisor)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
 
-                    TextField("Stream MJPEG del gateway", text: $ajustes.urlMJPEG)
-                        .keyboardType(.URL)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
+                    if ajustes.fuente == .ip {
+                        TextField("Stream MJPEG del gateway", text: $ajustes.urlMJPEG)
+                            .keyboardType(.URL)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                    } else {
+                        Text("Con la cámara del iPhone no se usa el gateway ni la URL del stream.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
 
                     TextField("Identificador de cámara", text: $ajustes.camara)
                         .autocorrectionDisabled()
@@ -297,6 +309,9 @@ struct AjustesView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text("El stream sale de go2rtc: http://IP:1984/api/stream.mjpeg?src=NOMBRE")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("Para la cámara del iPhone concede el permiso de Cámara cuando lo pida.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

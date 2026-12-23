@@ -29,7 +29,8 @@ final class MotorVigia: ObservableObject {
 
     private let detector = Detector()
     private let cliente = ClienteSupervisor()
-    private let fuente = FuenteMJPEG()
+    private let fuenteMJPEG = FuenteMJPEG()
+    private let fuenteCamara = FuenteCamara()
     private let grabador = GrabadorClip()
 
     private var tareaDeteccion: Task<Void, Never>?
@@ -66,11 +67,6 @@ final class MotorVigia: ObservableObject {
     func iniciar() {
         detener()
 
-        guard let url = ajustes.urlStream else {
-            estado = "configura la URL del stream"
-            return
-        }
-
         estado = "conectando"
         aviso = nil
         contadorFrames = 0
@@ -78,19 +74,42 @@ final class MotorVigia: ObservableObject {
         inicioFps = Date()
         framesEnVentana = 0
 
-        fuente.alRecibir = { [weak self] imagen, datos in
-            Task { @MainActor in self?.recibir(imagen, datos: datos) }
-        }
-        fuente.alFallar = { [weak self] mensaje in
-            Task { @MainActor in
-                self?.estado = "stream caído"
-                self?.aviso = mensaje
+        switch ajustes.fuente {
+        case .ip:
+            guard let url = ajustes.urlStream else {
+                estado = "configura la URL del stream"
+                return
             }
+
+            fuenteMJPEG.alRecibir = { [weak self] imagen, datos in
+                Task { @MainActor in self?.recibir(imagen, datos: datos) }
+            }
+            fuenteMJPEG.alFallar = { [weak self] mensaje in
+                Task { @MainActor in
+                    self?.estado = "stream caído"
+                    self?.aviso = mensaje
+                }
+            }
+            fuenteMJPEG.alProgreso = { [weak self] total in
+                Task { @MainActor in self?.frames = total }
+            }
+            fuenteMJPEG.iniciar(url: url)
+
+        case .trasera, .delantera:
+            fuenteCamara.alRecibir = { [weak self] imagen, datos in
+                Task { @MainActor in self?.recibir(imagen, datos: datos) }
+            }
+            fuenteCamara.alFallar = { [weak self] mensaje in
+                Task { @MainActor in
+                    self?.estado = "cámara no disponible"
+                    self?.aviso = mensaje
+                }
+            }
+            fuenteCamara.alProgreso = { [weak self] total in
+                Task { @MainActor in self?.frames = total }
+            }
+            fuenteCamara.iniciar(posicion: ajustes.fuente == .trasera ? .back : .front)
         }
-        fuente.alProgreso = { [weak self] total in
-            Task { @MainActor in self?.frames = total }
-        }
-        fuente.iniciar(url: url)
 
         Task { [weak self] in
             guard let self else { return }
@@ -102,7 +121,8 @@ final class MotorVigia: ObservableObject {
     }
 
     func detener() {
-        fuente.detener()
+        fuenteMJPEG.detener()
+        fuenteCamara.detener()
         tareaDeteccion?.cancel()
         tareaDeteccion = nil
         tareaAlertas?.cancel()
