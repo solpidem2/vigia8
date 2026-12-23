@@ -114,7 +114,8 @@ jobs:
 
   coreml:
     name: Exportar YOLOv8n a Core ML
-    runs-on: macos-15-intel
+    # Exportar a .mlpackage funciona en Linux x86-64; solo la inferencia exige macOS.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
