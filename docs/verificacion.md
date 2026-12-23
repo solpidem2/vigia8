@@ -1,7 +1,7 @@
 # Verificación — qué está probado y cómo
 
 Registro honesto de lo que se ha ejecutado, con qué comando y con qué resultado.
-Última pasada: **2026-11-21**.
+Última pasada: **2026-12-23**.
 
 ## Probado ejecutando
 
@@ -19,7 +19,8 @@ Registro honesto de lo que se ha ejecutado, con qué comando y con qué resultad
 | **Miembros de la UI** | `tools/verificar_miembros.py` | 36 usos, todos declarados |
 | **Decodificación YOLO** | `tools/verificar_detector.py --autoprueba` | 9/9 (iou, letterbox, nms) |
 | **Workflow de CI** | `actionlint 1.7.12` | 0 errores, 6 trabajos |
-| **CI real en GitHub** | run `51251954617` en `solpidem2/vigia8` | 56 tests, sintaxis Swift, ONNX y export+contrato Core ML en verde; build macOS sin runner asignado |
+| **CI real en GitHub** | run `51251954617` (intento 2) en `solpidem2/vigia8` | 56 tests, sintaxis Swift, ONNX, export+contrato Core ML y **build Xcode (5m55s)** en verde |
+| **IPA sin firmar** | artefacto `vigia8-ipa` descargado | 6 074 871 bytes; `com.claudio.vigia8`; iOS 16.0; 14 entradas `mlmodelc`; sin `_CodeSignature` |
 | **Contrato del `.mlpackage` real** | `tools/verificar_mlpackage.py` en CI | entradas `image`/`iouThreshold`/`confidenceThreshold`; salidas 2D `(N,80)` y `(N,4)` |
 | **Paquete del supervisor** | extraer + importar | 12 endpoints cargados |
 | **Python sintaxis** | `python -m compileall` | 0 errores |
@@ -32,8 +33,7 @@ dice «ok» no vale nada.
 
 | Qué | Por qué no | Riesgo |
 |---|---|---|
-| Compilación del Swift | GitHub no asignó runner macOS (cancelado a los 15 min); reintento en cola | **alto**: 1.100 líneas nunca compiladas |
-| Instalación en el iPhone 8 | falta Apple ID + Sideloadly | medio: el proceso está documentado |
+| Ejecución en el iPhone 8 | falta Apple ID + Sideloadly | **alto**: aún no se ha ejecutado en dispositivo |
 | Detección real en el dispositivo | depende de lo anterior | alto: rendimiento del A11 por medir |
 | Handshake con la cámara | falta URL y credenciales | bajo: transporte verificado |
 | Core ML en el A11 | necesita el `.ipa` | medio: FPS y térmica estimados |

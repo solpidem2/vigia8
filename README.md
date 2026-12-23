@@ -22,10 +22,10 @@ Cámara IP --RTSP--> go2rtc --MJPEG--> iPhone 8 (YOLOv8n Core ML)
 | Supervisor (FastAPI + VLM + reglas + evidencia) | ✅ **56 pruebas**, probado con un VLM real |
 | Gateway RTSP → MJPEG | ✅ verificado con video sintético (49 frames / 5 s) |
 | Integración extremo a extremo | ✅ verificado, 69 frames / 3 eventos |
-| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ⚠️ **escrita; primer build Xcode pendiente** |
-| CI (pruebas, ONNX y export Core ML en Ubuntu) | ✅ ejecutado en `solpidem2/vigia8`: 56 tests, sintaxis, contrato ONNX y `.mlpackage` en verde |
-| Build de la app en macOS | ⏳ cola de runners macOS de GitHub (job cancelado sin ejecutar; reintento en curso) |
-| Instalación en el iPhone 8 | ❌ **bloqueada** (falta Apple ID) |
+| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ✅ **compilada en CI** (run `51251954617`, job build 5m55s) |
+| CI (6 trabajos en `solpidem2/vigia8`) | ✅ todo en verde: 56 tests, sintaxis, ONNX, Core ML y build Xcode |
+| IPA sin firmar | ✅ **`dist/Vigia8.ipa`** (5,79 MB; `com.claudio.vigia8`, iOS 16.0, 14 `mlmodelc`) |
+| Instalación en el iPhone 8 | ❌ **pendiente** (requiere Apple ID + Sideloadly) |
 
 El detalle de qué se ejecutó y qué no está en
 **[docs/verificacion.md](docs/verificacion.md)**. Es el documento que hay que leer

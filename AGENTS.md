@@ -36,24 +36,22 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
-- **CI ejecutado en `solpidem2/vigia8` (2026-12-23)**: `pruebas-supervisor` (56),
-  `sintaxis-swift`, `verificar-detector` (ONNX) y `coreml` en Ubuntu **en verde**.
+- **CI ejecutado en `solpidem2/vigia8` (2026-12-23)**: todos los jobs en verde,
+  incluido `build` en `macos-15-intel` (intento 2, 5m55s). Primer `.ipa` sin firmar
+  generado y descargado: **`dist/Vigia8.ipa`** (5,79 MB; `com.claudio.vigia8`,
+  iOS 16.0; 14 entradas `mlmodelc`). **Pendiente firmar e instalar en el iPhone 8.**
   El `.mlpackage` real devuelve salidas 2D `(N,80)` y `(N,4)`; `Detector.swift`
   acepta 2D y 3D (antes asumía 3D y habría descartado todas las detecciones).
-  `Compilar app` (Xcode en `macos-15-intel`) no llegó a arrancar: GitHub canceló el
-  job a los 15 min con "not acquired by Runner of type hosted" (capacidad macOS);
-  reintento en cola. Plan B: `codemagic.yaml`.
 - Estructura del CI: `lint-workflow` (actionlint + enlaces), `pruebas-supervisor`,
   `sintaxis-swift` + miembros, `verificar-detector`, `coreml` (Ubuntu) y `build`
   (`macos-15-intel`, depende de `coreml`).
 
 ### Pendiente (bloqueado por hardware o por el usuario)
 
-- Compilar en CI — requiere subir el repo a GitHub (cuenta del usuario).
-- Instalar en el iPhone 8 — requiere Apple ID + Sideloadly.
+- **Instalar en el iPhone 8** — requiere Apple ID + Sideloadly (el IPA ya existe en `dist/Vigia8.ipa`).
 - Probar con la cámara RTSP real (URL y credenciales).
 - Levantar el VLM en la PC i5 y medir latencia real.
-- Clips de video: código escrito en el iPhone, **nunca compilado**; falta la prueba real.
+- Clips de video: compilados en el IPA; falta probarlos en el iPhone.
 - WebRTC/WHEP (fase 2; el MVP usa MJPEG).
 
 ## Restricciones duras
