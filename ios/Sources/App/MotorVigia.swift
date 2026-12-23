@@ -49,7 +49,9 @@ final class MotorVigia: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.grabador.limpiar()
+            Task { @MainActor in
+                self?.grabador.limpiar()
+            }
         }
     }
 
