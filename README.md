@@ -22,8 +22,9 @@ Cámara IP --RTSP--> go2rtc --MJPEG--> iPhone 8 (YOLOv8n Core ML)
 | Supervisor (FastAPI + VLM + reglas + evidencia) | ✅ **56 pruebas**, probado con un VLM real |
 | Gateway RTSP → MJPEG | ✅ verificado con video sintético (49 frames / 5 s) |
 | Integración extremo a extremo | ✅ verificado, 69 frames / 3 eventos |
-| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ⚠️ **escrita, nunca compilada** |
-| CI (6 trabajos, export Core ML + `.ipa`) | ⚠️ validado con actionlint, **nunca ejecutado** |
+| App iOS (SwiftUI, 9 archivos, ~1.100 líneas) | ⚠️ **escrita; primer build Xcode pendiente** |
+| CI (pruebas, ONNX y export Core ML en Ubuntu) | ✅ ejecutado en `solpidem2/vigia8`: 56 tests, sintaxis, contrato ONNX y `.mlpackage` en verde |
+| Build de la app en macOS | ⏳ cola de runners macOS de GitHub (job cancelado sin ejecutar; reintento en curso) |
 | Instalación en el iPhone 8 | ❌ **bloqueada** (falta Apple ID) |
 
 El detalle de qué se ejecutó y qué no está en

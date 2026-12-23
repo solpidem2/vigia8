@@ -19,6 +19,8 @@ Registro honesto de lo que se ha ejecutado, con qué comando y con qué resultad
 | **Miembros de la UI** | `tools/verificar_miembros.py` | 36 usos, todos declarados |
 | **Decodificación YOLO** | `tools/verificar_detector.py --autoprueba` | 9/9 (iou, letterbox, nms) |
 | **Workflow de CI** | `actionlint 1.7.12` | 0 errores, 6 trabajos |
+| **CI real en GitHub** | run `51251954617` en `solpidem2/vigia8` | 56 tests, sintaxis Swift, ONNX y export+contrato Core ML en verde; build macOS sin runner asignado |
+| **Contrato del `.mlpackage` real** | `tools/verificar_mlpackage.py` en CI | entradas `image`/`iouThreshold`/`confidenceThreshold`; salidas 2D `(N,80)` y `(N,4)` |
 | **Paquete del supervisor** | extraer + importar | 12 endpoints cargados |
 | **Python sintaxis** | `python -m compileall` | 0 errores |
 
@@ -30,7 +32,7 @@ dice «ok» no vale nada.
 
 | Qué | Por qué no | Riesgo |
 |---|---|---|
-| Compilación del Swift | no hay Mac ni CI ejecutado | **alto**: 1.100 líneas nunca compiladas |
+| Compilación del Swift | GitHub no asignó runner macOS (cancelado a los 15 min); reintento en cola | **alto**: 1.100 líneas nunca compiladas |
 | Instalación en el iPhone 8 | falta Apple ID + Sideloadly | medio: el proceso está documentado |
 | Detección real en el dispositivo | depende de lo anterior | alto: rendimiento del A11 por medir |
 | Handshake con la cámara | falta URL y credenciales | bajo: transporte verificado |
