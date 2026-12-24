@@ -23,11 +23,11 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
 - **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
   frames → POST → supervisor → evidencia en disco. 49 frames, 4 eventos, evidencia de 9 → 21 archivos.
-- `ios/` — app SwiftUI compilada en CI (10 archivos): stream MJPEG, cámara trasera/frontal del iPhone, detector Core ML, overlay, eventos, WS,
+- `ios/` — app SwiftUI compilada en CI (10 archivos): stream MJPEG, cámara trasera/frontal del iPhone, **modelos YOLOv8n / YOLOv8s / YOLO26n** seleccionables, umbrales de confianza e IoU, **zoom digital**, detector Core ML, overlay, eventos, WS,
   y **clips MP4** (`GrabadorClip`: buffer circular de JPEG + `AVAssetWriter`) que se
   suben al supervisor cuando el riesgo no es bajo. Probada por el usuario en el
-  iPhone 8 (funciona; el usuario señaló detección "algo torpe", corregido en el
-  run `51492036370`).
+  iPhone 8 (funciona; detecciones con cajas/nombres correctos pero recall bajo;
+  añadidos modelos y umbrales en el run `51500367809`).
 - `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo),
   **0004 (detección con `MLModel` directo, no Vision)**.
@@ -39,11 +39,11 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   de los 10 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
 - **CI ejecutado en `solpidem2/vigia8` (2026-12-23/24)**: todos los jobs en verde,
-  incluido `build` en **`macos-26-intel`** (run `51492036370`, con cámara
-  trasera/frontal, selector IP/trasera/frontal y ajustes de detección: overlay
-  alineado, umbral 0.25, intervalo 1, suavizado de cajas). IPA sin firmar:
-  **`dist/Vigia8.ipa`** (5,82 MB, SHA-256 `ADF5C609…A1632`, `com.claudio.vigia8`,
-  iOS 16.0, 14 `mlmodelc`, ARM64).
+  incluido `build` en **`macos-26-intel`** (run `51500367809`, con cámara
+  trasera/frontal, selector IP/trasera/frontal, modelos YOLOv8n/YOLOv8s/YOLO26n
+  embebidos, umbrales de confianza e IoU expuestos y zoom digital). IPA sin firmar:
+  **`dist/Vigia8.ipa`** (29,93 MB, SHA-256 `E8D7085C…19CA`, `com.claudio.vigia8`,
+  iOS 16.0, 3 × `mlmodelc`, ARM64).
   El `.mlpackage` real devuelve salidas 2D `(N,80)` y `(N,4)`; `Detector.swift`
   acepta 2D y 3D.
 - Estructura del CI: `lint-workflow` (actionlint + enlaces), `pruebas-supervisor`,
@@ -57,7 +57,7 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - Levantar el VLM en la PC i5 y medir latencia real.
 - Clips de video: compilados en el IPA; falta probarlos en el iPhone.
 - WebRTC/WHEP (fase 2; el MVP usa MJPEG).
-- **Siguiente cambio de la app (anotado, NO hacer aún)**: exponer `iouThreshold` en Ajustes. El modelo Core ML ya recibe `iouThreshold`, pero hoy está fijo a 0.45 en `ios/Sources/Inference/Detector.swift`; solo el `confidenceThreshold` es ajustable desde la UI (default 0.25).
+- **Hecho en run `51500367809`**: `iouThreshold` ya se expone en Ajustes (junto a `confidenceThreshold`), con default 0.70; el zoom digital (1x–5x) se controla con un slider en Ajustes y en el visor, y se aplica recortando el centro del frame para visor, detector y evidencia (el clip guardado conserva el frame completo).
 
 ## Restricciones duras
 

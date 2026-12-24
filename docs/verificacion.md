@@ -16,12 +16,12 @@ Registro honesto de lo que se ha ejecutado, con qué comando y con qué resultad
 | **No-bloqueo ante VLM mudo** | `tests/test_cola.py` | respuesta en < 1,5 s, evidencia guardada igual |
 | **Enriquecido por WebSocket** | `tests/test_ws.py` | llega `tipo: enriquecido` |
 | **Sintaxis Swift** | `tools/verificar_swift.py` | 10 archivos, 0 problemas |
-| **Miembros de la UI** | `tools/verificar_miembros.py` | 39 usos, todos declarados |
+| **Miembros de la UI** | `tools/verificar_miembros.py` | 48 usos, todos declarados |
 | **Decodificación YOLO** | `tools/verificar_detector.py --autoprueba` | 9/9 (iou, letterbox, nms) |
 | **Workflow de CI** | `actionlint 1.7.12` | 0 errores, 6 trabajos |
-| **CI real en GitHub** | run `51492036370` en `solpidem2/vigia8` (`macos-26-intel`) | 56 tests, sintaxis Swift (10 archivos), ONNX, export+contrato Core ML y **build Xcode con cámara y detección mejorada** en verde |
-| **IPA sin firmar** | artefacto `vigia8-ipa` descargado | ~5,82 MB; `com.claudio.vigia8`; iOS 16.0; 14 entradas `mlmodelc`; ARM64; sin `_CodeSignature` |
-| **Contrato del `.mlpackage` real** | `tools/verificar_mlpackage.py` en CI | entradas `image`/`iouThreshold`/`confidenceThreshold`; salidas 2D `(N,80)` y `(N,4)` |
+| **CI real en GitHub** | run `51500367809` en `solpidem2/vigia8` (`macos-26-intel`) | 56 tests, sintaxis Swift (10 archivos), ONNX, exportación+contrato de **YOLOv8n/YOLOv8s/YOLO26n** y **build Xcode con modelos seleccionables, umbrales y zoom** en verde |
+| **IPA sin firmar** | artefacto `vigia8-ipa` descargado | ~29,93 MB; `com.claudio.vigia8`; iOS 16.0; **3 × 14 entradas `mlmodelc`**; ARM64; sin `_CodeSignature` |
+| **Contrato de los `.mlpackage`** | `tools/verificar_mlpackage.py` en CI (3 modelos) | entradas `image`/`iouThreshold`/`confidenceThreshold`; salidas 2D `(N,80)` y `(N,4)` |
 | **Paquete del supervisor** | extraer + importar | 12 endpoints cargados |
 | **Python sintaxis** | `python -m compileall` | 0 errores |
 
@@ -33,8 +33,8 @@ dice «ok» no vale nada.
 
 | Qué | Por qué no | Riesgo |
 |---|---|---|
-| Ejecución en el iPhone 8 | probada por el usuario con la versión anterior: la app funciona, cámara y detección activas | medio: la detección se percibió "algo torpe"; mejora compilada en `51492036370`, falta retest |
-| Detección real en el dispositivo | probada por el usuario (sin métricas formales de FPS/precisión) | medio: falta medir aciertos y FPS con la mejora |
+| Ejecución en el iPhone 8 | probada por el usuario con la versión anterior: la app funciona, cámara y detección activas | medio: la detección se percibió "algo torpe" y con recall bajo; modelos y umbrales nuevos compilados en `51500367809`, falta retest |
+| Detección real en el dispositivo | probada por el usuario (sin métricas formales de FPS/precisión) | medio: falta medir aciertos y FPS con YOLOv8s/YOLO26n |
 | Handshake con la cámara | falta URL y credenciales | bajo: transporte verificado |
 | Core ML en el A11 | necesita medir en dispositivo | medio: FPS y térmica estimados |
 | Clips MP4 | compilados; falta probar en dispositivo | medio |
