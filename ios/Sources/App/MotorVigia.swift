@@ -42,6 +42,8 @@ final class MotorVigia: ObservableObject {
     private var ultimoEnvio = Date.distantPast
     private var diagnosticoModelo = ""
     private var observadorMemoria: NSObjectProtocol?
+    /// Cajas del frame anterior para suavizar el parpadeo entre inferencias.
+    private var ultimasDetecciones: [Deteccion] = []
 
     init() {
         // En un iPhone de 2 GB con jetsam cerca, liberar el buffer de clips es la
@@ -128,6 +130,8 @@ final class MotorVigia: ObservableObject {
         tareaDeteccion = nil
         tareaAlertas?.cancel()
         tareaAlertas = nil
+        ultimasDetecciones = []
+        detecciones = []
         estado = "detenido"
     }
 
@@ -173,13 +177,46 @@ final class MotorVigia: ObservableObject {
     }
 
     private func aplicar(_ resultado: AnalisisLocal, imagen: CGImage) async {
-        detecciones = resultado.detecciones
+        let estabilizadas = estabilizar(resultado.detecciones)
+        detecciones = estabilizadas
         riesgo = resultado.riesgo
         motivo = resultado.motivo
         msInferencia = resultado.milisegundos
 
-        guard let principal = resultado.detecciones.first else { return }
+        guard let principal = estabilizadas.first else { return }
         await talVezEnviar(imagen, principal: principal, riesgoLocal: resultado.riesgo)
+    }
+
+    /// Mezcla cada caja con la del frame anterior de la misma clase si se solapan.
+    /// Reduce el temblor de las cajas sin añadir apenas retraso.
+    private func estabilizar(_ nuevas: [Deteccion]) -> [Deteccion] {
+        var resultado: [Deteccion] = []
+        for nueva in nuevas {
+            if let previa = ultimasDetecciones.first(where: {
+                $0.clase == nueva.clase && iou(previa.caja, nueva.caja) > 0.15
+            }) {
+                let pesoPrevio: CGFloat = 0.35
+                let caja = CGRect(
+                    x: previa.caja.minX * pesoPrevio + nueva.caja.minX * (1 - pesoPrevio),
+                    y: previa.caja.minY * pesoPrevio + nueva.caja.minY * (1 - pesoPrevio),
+                    width: previa.caja.width * pesoPrevio + nueva.caja.width * (1 - pesoPrevio),
+                    height: previa.caja.height * pesoPrevio + nueva.caja.height * (1 - pesoPrevio)
+                )
+                resultado.append(Deteccion(clase: nueva.clase, confianza: nueva.confianza, caja: caja))
+            } else {
+                resultado.append(nueva)
+            }
+        }
+        ultimasDetecciones = resultado
+        return resultado
+    }
+
+    private func iou(_ a: CGRect, _ b: CGRect) -> CGFloat {
+        let interX = max(0, min(a.maxX, b.maxX) - max(a.minX, b.minX))
+        let interY = max(0, min(a.maxY, b.maxY) - max(a.minY, b.minY))
+        let inter = interX * interY
+        let union = a.width * a.height + b.width * b.height - inter
+        return union > 0 ? inter / union : 0
     }
 
     private func talVezEnviar(_ imagen: CGImage, principal: Deteccion, riesgoLocal: String) async {

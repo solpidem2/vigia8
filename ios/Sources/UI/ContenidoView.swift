@@ -15,7 +15,10 @@ struct ContenidoView: View {
             VistaVideo(imagen: motor.imagenActual)
                 .ignoresSafeArea()
 
-            VistaOverlay(detecciones: motor.detecciones)
+            VistaOverlay(
+                detecciones: motor.detecciones,
+                tamanoImagen: motor.imagenActual.map { CGSize(width: $0.width, height: $0.height) }
+            )
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
 
@@ -74,15 +77,17 @@ struct VistaVideo: UIViewRepresentable {
 
 struct VistaOverlay: View {
     let detecciones: [Deteccion]
+    let tamanoImagen: CGSize?
 
     var body: some View {
         GeometryReader { geo in
+            let marco = marcoVisible(geo.size)
             ForEach(detecciones) { deteccion in
                 let caja = CGRect(
-                    x: deteccion.caja.minX * geo.size.width,
-                    y: deteccion.caja.minY * geo.size.height,
-                    width: deteccion.caja.width * geo.size.width,
-                    height: deteccion.caja.height * geo.size.height
+                    x: marco.minX + deteccion.caja.minX * marco.width,
+                    y: marco.minY + deteccion.caja.minY * marco.height,
+                    width: deteccion.caja.width * marco.width,
+                    height: deteccion.caja.height * marco.height
                 )
                 let color = colorPara(deteccion.clase)
 
@@ -97,9 +102,27 @@ struct VistaOverlay: View {
                     .padding(.vertical, 2)
                     .background(color.opacity(0.85))
                     .foregroundStyle(.black)
-                    .position(x: caja.midX, y: max(10, caja.minY - 10))
+                    .position(x: caja.midX, y: max(marco.minY + 10, caja.minY - 10))
             }
         }
+    }
+
+    /// Rectángulo donde `VistaVideo` pinta la imagen con `.resizeAspect`.
+    /// Las cajas deben usar este marco, no toda la pantalla: con una cámara IP
+    /// 16:9 en un iPhone vertical hay bandas negras arriba y abajo.
+    private func marcoVisible(_ contenedor: CGSize) -> CGRect {
+        guard let tamano = tamanoImagen, tamano.width > 0, tamano.height > 0 else {
+            return CGRect(origin: .zero, size: contenedor)
+        }
+        let escala = min(contenedor.width / tamano.width, contenedor.height / tamano.height)
+        let ancho = tamano.width * escala
+        let alto = tamano.height * escala
+        return CGRect(
+            x: (contenedor.width - ancho) / 2,
+            y: (contenedor.height - alto) / 2,
+            width: ancho,
+            height: alto
+        )
     }
 
     private func colorPara(_ clase: String) -> Color {
@@ -312,6 +335,9 @@ struct AjustesView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text("Para la cámara del iPhone concede el permiso de Cámara cuando lo pida.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("La confianza mínima por debajo de 0.25 no añade detecciones: el NMS del modelo ya filtra a 0.25.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

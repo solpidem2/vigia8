@@ -54,7 +54,8 @@ final class Ajustes: ObservableObject {
         didSet { almacen.set(fuente.rawValue, forKey: Clave.fuente) }
     }
 
-    /// Detecta 1 de cada N frames. En el A11, 2 es un buen equilibrio.
+    /// Detecta 1 de cada N frames. El mailbox de 1 ya descarta frames viejos si
+    /// la inferencia va lenta, así que 1 da la mejor cadencia percibida.
     @Published var intervalo: Int {
         didSet { almacen.set(intervalo, forKey: Clave.intervalo) }
     }
@@ -73,8 +74,8 @@ final class Ajustes: ObservableObject {
         urlMJPEG = almacen.string(forKey: Clave.urlMJPEG) ?? ""
         camara = almacen.string(forKey: Clave.camara) ?? "cam01"
         fuente = FuenteVideo(rawValue: almacen.string(forKey: Clave.fuente) ?? "") ?? .ip
-        intervalo = almacen.object(forKey: Clave.intervalo) as? Int ?? 2
-        umbral = almacen.object(forKey: Clave.umbral) as? Double ?? 0.35
+        intervalo = almacen.object(forKey: Clave.intervalo) as? Int ?? 1
+        umbral = almacen.object(forKey: Clave.umbral) as? Double ?? 0.25
         enriquecer = almacen.object(forKey: Clave.enriquecer) as? Bool ?? true
     }
 
