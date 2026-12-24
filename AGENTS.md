@@ -36,12 +36,13 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
   de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
-- **CI ejecutado en `solpidem2/vigia8` (2026-12-23)**: todos los jobs en verde,
-  incluido `build` en `macos-15-intel` (intento 2, 5m55s). Primer `.ipa` sin firmar
-  generado y descargado: **`dist/Vigia8.ipa`** (5,79 MB; `com.claudio.vigia8`,
-  iOS 16.0; 14 entradas `mlmodelc`). **Pendiente firmar e instalar en el iPhone 8.**
+- **CI ejecutado en `solpidem2/vigia8` (2026-12-23/24)**: todos los jobs en verde,
+  incluido `build` en **`macos-26-intel`** (run `51484496447`, con cámara trasera/frontal
+  y selector IP/trasera/frontal). IPA sin firmar: **`dist/Vigia8.ipa`** (5,81 MB,
+  SHA-256 `E15858A0…A0F3`, `com.claudio.vigia8`, iOS 16.0, 14 `mlmodelc`, ARM64).
+  **Pendiente firmar e instalar en el iPhone 8.**
   El `.mlpackage` real devuelve salidas 2D `(N,80)` y `(N,4)`; `Detector.swift`
-  acepta 2D y 3D (antes asumía 3D y habría descartado todas las detecciones).
+  acepta 2D y 3D.
 - Estructura del CI: `lint-workflow` (actionlint + enlaces), `pruebas-supervisor`,
   `sintaxis-swift` + miembros, `verificar-detector`, `coreml` (Ubuntu) y `build`
   (`macos-15-intel`, depende de `coreml`).
