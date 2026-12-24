@@ -57,6 +57,7 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
 - Levantar el VLM en la PC i5 y medir latencia real.
 - Clips de video: compilados en el IPA; falta probarlos en el iPhone.
 - WebRTC/WHEP (fase 2; el MVP usa MJPEG).
+- **Siguiente cambio de la app (anotado, NO hacer aún)**: exponer `iouThreshold` en Ajustes. El modelo Core ML ya recibe `iouThreshold`, pero hoy está fijo a 0.45 en `ios/Sources/Inference/Detector.swift`; solo el `confidenceThreshold` es ajustable desde la UI (default 0.25).
 
 ## Restricciones duras
 
