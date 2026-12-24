@@ -23,9 +23,11 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   ~10 fps, 282 KB en 4 s, 39 frames JPEG válidos.
 - **Integración completa probada** (`tools/simular_iphone.py`): stream → parseo de
   frames → POST → supervisor → evidencia en disco. 49 frames, 4 eventos, evidencia de 9 → 21 archivos.
-- `ios/` — app SwiftUI escrita: stream MJPEG, detector Core ML, overlay, eventos, WS,
+- `ios/` — app SwiftUI compilada en CI (10 archivos): stream MJPEG, cámara trasera/frontal del iPhone, detector Core ML, overlay, eventos, WS,
   y **clips MP4** (`GrabadorClip`: buffer circular de JPEG + `AVAssetWriter`) que se
-  suben al supervisor cuando el riesgo no es bajo. *(Sin compilar todavía: no hay Mac.)*
+  suben al supervisor cuando el riesgo no es bajo. Probada por el usuario en el
+  iPhone 8 (funciona; el usuario señaló detección "algo torpe", corregido en el
+  run `51492036370`).
 - `supervisor/` — endpoint `POST /api/v1/evidencia/{evento_id}` para clips y frames extra.
 - ADR 0001 (build sin Mac), 0002 (supervisor híbrido), 0003 (video y modelo),
   **0004 (detección con `MLModel` directo, no Vision)**.
@@ -34,22 +36,23 @@ en una PC aparte (Intel i5 de 5.ª generación, solo CPU).
   `fuente: "vlm"` 2/2. Calidad insuficiente para producción (ver
   [docs/mediciones.md](docs/mediciones.md)).
 - **Verificación sin Mac**: `tools/verificar_swift.py` (tree-sitter) revisa la sintaxis
-  de los 9 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
+  de los 10 archivos Swift; `tools/verificar_detector.py --autoprueba` valida
   iou/letterbox/nms. Ambos corren en el CI junto a las 56 pruebas del supervisor.
 - **CI ejecutado en `solpidem2/vigia8` (2026-12-23/24)**: todos los jobs en verde,
-  incluido `build` en **`macos-26-intel`** (run `51484496447`, con cámara trasera/frontal
-  y selector IP/trasera/frontal). IPA sin firmar: **`dist/Vigia8.ipa`** (5,81 MB,
-  SHA-256 `E15858A0…A0F3`, `com.claudio.vigia8`, iOS 16.0, 14 `mlmodelc`, ARM64).
-  **Pendiente firmar e instalar en el iPhone 8.**
+  incluido `build` en **`macos-26-intel`** (run `51492036370`, con cámara
+  trasera/frontal, selector IP/trasera/frontal y ajustes de detección: overlay
+  alineado, umbral 0.25, intervalo 1, suavizado de cajas). IPA sin firmar:
+  **`dist/Vigia8.ipa`** (5,82 MB, SHA-256 `ADF5C609…A1632`, `com.claudio.vigia8`,
+  iOS 16.0, 14 `mlmodelc`, ARM64).
   El `.mlpackage` real devuelve salidas 2D `(N,80)` y `(N,4)`; `Detector.swift`
   acepta 2D y 3D.
 - Estructura del CI: `lint-workflow` (actionlint + enlaces), `pruebas-supervisor`,
   `sintaxis-swift` + miembros, `verificar-detector`, `coreml` (Ubuntu) y `build`
-  (`macos-15-intel`, depende de `coreml`).
+  `macos-26-intel`, depende de `coreml`).
 
 ### Pendiente (bloqueado por hardware o por el usuario)
 
-- **Instalar en el iPhone 8** — requiere Apple ID + Sideloadly (el IPA ya existe en `dist/Vigia8.ipa`).
+- **Instalar el IPA actualizado** (detección mejorada) en el iPhone 8 con Sideloadly; la versión anterior ya se probó en el dispositivo y funciona.
 - Probar con la cámara RTSP real (URL y credenciales).
 - Levantar el VLM en la PC i5 y medir latencia real.
 - Clips de video: compilados en el IPA; falta probarlos en el iPhone.
