@@ -192,16 +192,16 @@ final class MotorVigia: ObservableObject {
     private func estabilizar(_ nuevas: [Deteccion]) -> [Deteccion] {
         var resultado: [Deteccion] = []
         for nueva in nuevas {
-            if let previa = ultimasDetecciones.first(where: {
-                $0.clase == nueva.clase && iou(previa.caja, nueva.caja) > 0.15
+            if let previa = ultimasDetecciones.first(where: { actual in
+                actual.clase == nueva.clase && iou(actual.caja, nueva.caja) > 0.15
             }) {
                 let pesoPrevio: CGFloat = 0.35
-                let caja = CGRect(
-                    x: previa.caja.minX * pesoPrevio + nueva.caja.minX * (1 - pesoPrevio),
-                    y: previa.caja.minY * pesoPrevio + nueva.caja.minY * (1 - pesoPrevio),
-                    width: previa.caja.width * pesoPrevio + nueva.caja.width * (1 - pesoPrevio),
-                    height: previa.caja.height * pesoPrevio + nueva.caja.height * (1 - pesoPrevio)
-                )
+                let pesoNuevo: CGFloat = 1.0 - pesoPrevio
+                let x = previa.caja.minX * pesoPrevio + nueva.caja.minX * pesoNuevo
+                let y = previa.caja.minY * pesoPrevio + nueva.caja.minY * pesoNuevo
+                let ancho = previa.caja.width * pesoPrevio + nueva.caja.width * pesoNuevo
+                let alto = previa.caja.height * pesoPrevio + nueva.caja.height * pesoNuevo
+                let caja = CGRect(x: x, y: y, width: ancho, height: alto)
                 resultado.append(Deteccion(clase: nueva.clase, confianza: nueva.confianza, caja: caja))
             } else {
                 resultado.append(nueva)
