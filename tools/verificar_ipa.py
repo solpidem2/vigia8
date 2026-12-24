@@ -34,7 +34,7 @@ def main() -> int:
 
         ejecutable = "Payload/Vigia8.app/Vigia8"
         info = "Payload/Vigia8.app/Info.plist"
-        modelo = "Payload/Vigia8.app/yolov8n.mlmodelc/"
+        modelos = ["yolov8n", "yolov8s", "yolo26n"]
 
         if ejecutable not in nombres:
             fallos.append(f"falta el ejecutable {ejecutable}")
@@ -70,12 +70,14 @@ def main() -> int:
                 if not es_arm64:
                     fallos.append("el ejecutable no es ARM64")
 
-        entradas_modelo = [n for n in nombres if n.startswith(modelo)]
-        print(f"yolov8n.mlmodelc: {len(entradas_modelo)} entradas")
-        if not entradas_modelo:
-            fallos.append("falta yolov8n.mlmodelc en el bundle")
-        elif not any(n.endswith("weight.bin") for n in entradas_modelo):
-            fallos.append("yolov8n.mlmodelc sin weight.bin")
+        for nombre_modelo in modelos:
+            prefijo = f"Payload/Vigia8.app/{nombre_modelo}.mlmodelc/"
+            entradas_modelo = [n for n in nombres if n.startswith(prefijo)]
+            print(f"{nombre_modelo}.mlmodelc: {len(entradas_modelo)} entradas")
+            if not entradas_modelo:
+                fallos.append(f"falta {nombre_modelo}.mlmodelc en el bundle")
+            elif not any(n.endswith("weight.bin") for n in entradas_modelo):
+                fallos.append(f"{nombre_modelo}.mlmodelc sin weight.bin")
 
         firmado = any("_CodeSignature" in n for n in nombres)
         print(f"firmado: {firmado} (se espera False para el IPA sin firmar)")

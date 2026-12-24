@@ -25,6 +25,9 @@ struct ContenidoView: View {
             VStack(spacing: 0) {
                 BarraSuperior(mostrarAjustes: $mostrarAjustes)
                 Spacer(minLength: 0)
+                ControlZoom(ajustes: motor.ajustes)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
                 TarjetaEstado()
             }
         }
@@ -209,6 +212,29 @@ struct EtiquetaSupervisor: View {
 
 // MARK: - Tarjeta inferior
 
+/// Slider de zoom superpuesto al video; escribe `ajustes.zoom` y `MotorVigia`
+/// lo aplica en el siguiente frame sin reiniciar la cámara.
+struct ControlZoom: View {
+    @ObservedObject var ajustes: Ajustes
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "minus.magnifyingglass")
+                .font(.caption)
+                .foregroundStyle(.white)
+            Slider(value: $ajustes.zoom, in: 1.0...5.0, step: 0.5)
+                .tint(.white)
+            Text(String(format: "%.1fx", ajustes.zoom))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(width: 34, alignment: .trailing)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
 struct TarjetaEstado: View {
     @EnvironmentObject private var motor: MotorVigia
 
@@ -318,13 +344,32 @@ struct AjustesView: View {
                 }
 
                 Section("Detección") {
+                    Picker("Modelo", selection: $ajustes.modelo) {
+                        ForEach(ModeloDeteccion.allCases) { opcion in
+                            Text(opcion.titulo).tag(opcion)
+                        }
+                    }
                     Stepper("Analizar 1 de cada \(ajustes.intervalo) frames",
                             value: $ajustes.intervalo, in: 1...10)
                     VStack(alignment: .leading) {
                         Text("Confianza mínima: \(ajustes.umbral, specifier: "%.2f")")
                         Slider(value: $ajustes.umbral, in: 0.10...0.90, step: 0.05)
                     }
+                    VStack(alignment: .leading) {
+                        Text("IoU para NMS: \(ajustes.iou, specifier: "%.2f")")
+                        Slider(value: $ajustes.iou, in: 0.30...0.90, step: 0.05)
+                    }
                     Toggle("Pedir descripción a la IA local", isOn: $ajustes.enriquecer)
+                }
+
+                Section("Cámara") {
+                    VStack(alignment: .leading) {
+                        Text("Zoom digital: \(ajustes.zoom, specifier: "%.1f")x")
+                        Slider(value: $ajustes.zoom, in: 1.0...5.0, step: 0.5)
+                    }
+                    Text("El zoom recorta el centro del encuadre para el visor y el detector. El clip de evidencia se guarda sin recorte.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("Ayuda") {
@@ -337,7 +382,7 @@ struct AjustesView: View {
                     Text("Para la cámara del iPhone concede el permiso de Cámara cuando lo pida.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("La confianza mínima por debajo de 0.25 no añade detecciones: el NMS del modelo ya filtra a 0.25.")
+                    Text("La confianza y el IoU se pasan al NMS del modelo: baja la confianza para ver más cajas y sube el IoU para conservar más cajas solapadas. Al cambiar de modelo se recarga el detector; pulsa Aplicar.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

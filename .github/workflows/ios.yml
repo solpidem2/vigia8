@@ -114,10 +114,10 @@ jobs:
           if-no-files-found: ignore
 
   coreml:
-    name: Exportar YOLOv8n a Core ML
+    name: Exportar YOLOv8n, YOLOv8s y YOLO26n a Core ML
     # Exportar a .mlpackage funciona en Linux x86-64; solo la inferencia exige macOS.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -131,23 +131,22 @@ jobs:
           # numpy 2.4+ rompe el exportador de Core ML; coremltools exige <=2.3.5.
           pip install "ultralytics" "coremltools>=9" "onnx" "numpy<=2.3.5"
 
-      - name: Exportar
+      - name: Exportar y verificar los tres modelos
         run: |
           mkdir -p models
-          python tools/export_coreml.py \
-            --weights models/yolov8n.pt \
-            --imgsz 640 \
-            --quantize 16 \
-            --out models
-
-      - name: Verificar el contrato del .mlpackage (ADR 0004)
-        run: |
-          python tools/verificar_mlpackage.py models/yolov8n.mlpackage
+          for modelo in yolov8n yolov8s yolo26n; do
+            python tools/export_coreml.py \
+              --weights "models/${modelo}.pt" \
+              --imgsz 640 \
+              --quantize 16 \
+              --out models
+            python tools/verificar_mlpackage.py "models/${modelo}.mlpackage"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: yolov8n-coreml
-          # El .mlpackage es un DIRECTORIO: se sube la carpeta completa.
+          name: modelos-coreml
+          # Los .mlpackage son DIRECTORIOS: se sube la carpeta completa.
           path: models/
           if-no-files-found: error
 
@@ -159,19 +158,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Descargar modelo Core ML
+      - name: Descargar modelos Core ML
         uses: actions/download-artifact@v4
         with:
-          name: yolov8n-coreml
+          name: modelos-coreml
           path: ios/Resources/
 
-      - name: Verificar el modelo descargado
+      - name: Verificar los modelos descargados
         run: |
           ls -la ios/Resources/
-          if [ ! -d "ios/Resources/yolov8n.mlpackage" ]; then
-            echo "Falta ios/Resources/yolov8n.mlpackage: revisar el job coreml"
-            exit 1
-          fi
+          for modelo in yolov8n yolov8s yolo26n; do
+            if [ ! -d "ios/Resources/${modelo}.mlpackage" ]; then
+              echo "Falta ios/Resources/${modelo}.mlpackage: revisar el job coreml"
+              exit 1
+            fi
+          done
 
       - name: Instalar XcodeGen
         run: brew install xcodegen

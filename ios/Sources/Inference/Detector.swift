@@ -3,17 +3,17 @@ import CoreVideo
 import Foundation
 import UIKit
 
-/// Ejecuta YOLOv8n exportado a Core ML con `nms=True`.
+/// Ejecuta un YOLO (YOLOv8n, YOLOv8s o YOLO26n) exportado a Core ML con `nms=True`.
 ///
 /// Contrato del modelo (verificado en el exportador de Ultralytics,
 /// `utils/export/coreml.py`):
 ///   entradas : "image" (ImageType, 1/255) + "iouThreshold" y "confidenceThreshold" (Double)
-///   salidas  : "confidence" (1, N, clases) y "coordinates" (1, N, 4) en xywh normalizado
+///   salidas  : "confidence" (N, clases) y "coordinates" (N, 4) en xywh normalizado
 ///
 /// Se usa `MLModel` y no `VNCoreMLRequest` porque Vision no rellena las dos entradas
 /// de umbral opcionales del pipeline, y sin ellas la petición falla o no devuelve nada.
 actor Detector {
-    private static let recurso = "yolov8n"
+    private var recurso = "yolov8n"
 
     private var modelo: MLModel?
     private var errorCarga: String?
@@ -29,13 +29,25 @@ actor Detector {
 
     // MARK: - Carga
 
+    /// Cambia el modelo cargado. Si es distinto del actual, se descarga de memoria
+    /// y `preparar()` cargará el nuevo `.mlmodelc` del bundle en la próxima llamada.
+    func seleccionarModelo(_ nombre: String) {
+        guard nombre != recurso else { return }
+        recurso = nombre
+        modelo = nil
+        errorCarga = nil
+        tieneUmbrales = false
+        nombresClases = []
+        diagnostico = ""
+    }
+
     @discardableResult
     func preparar() -> Bool {
         if modelo != nil { return true }
         if errorCarga != nil { return false }
 
-        guard let url = Bundle.main.url(forResource: Self.recurso, withExtension: "mlmodelc") else {
-            errorCarga = "No se encontró \(Self.recurso).mlmodelc en el bundle"
+        guard let url = Bundle.main.url(forResource: recurso, withExtension: "mlmodelc") else {
+            errorCarga = "No se encontró \(recurso).mlmodelc en el bundle"
             return false
         }
 
@@ -73,7 +85,7 @@ actor Detector {
 
     // MARK: - Inferencia
 
-    func analizar(_ imagen: CGImage, umbral: Float, numeroFotograma: Int) -> AnalisisLocal {
+    func analizar(_ imagen: CGImage, umbral: Float, iou: Float, numeroFotograma: Int) -> AnalisisLocal {
         let inicio = CFAbsoluteTimeGetCurrent()
 
         guard preparar(), let modelo else {
@@ -103,9 +115,9 @@ actor Detector {
             nombreEntrada: MLFeatureValue(pixelBuffer: marco.buffer)
         ]
         if tieneUmbrales {
-            // El NMS del pipeline lee estos valores si el usuario no los da.
+            // El NMS del pipeline lee ambos umbrales en tiempo de ejecución.
             entradas["confidenceThreshold"] = MLFeatureValue(double: Double(umbral))
-            entradas["iouThreshold"] = MLFeatureValue(double: 0.45)
+            entradas["iouThreshold"] = MLFeatureValue(double: Double(iou))
         }
 
         let proveedor = try? MLDictionaryFeatureProvider(dictionary: entradas)

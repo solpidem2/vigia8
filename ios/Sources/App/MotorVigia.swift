@@ -116,6 +116,7 @@ final class MotorVigia: ObservableObject {
 
         Task { [weak self] in
             guard let self else { return }
+            await self.detector.seleccionarModelo(self.ajustes.modelo.rawValue)
             await self.detector.preparar()
             self.diagnosticoModelo = await self.detector.diagnostico
             await self.consultarSalud()
@@ -139,7 +140,10 @@ final class MotorVigia: ObservableObject {
 
     private func recibir(_ imagen: CGImage, datos: Data) {
         if estado != "en vivo" { estado = "en vivo" }
-        imagenActual = imagen
+        // El zoom es digital: se recorta el centro y detector/visor/overlay usan
+        // el mismo CGImage recortado, así las cajas siguen alineadas.
+        let vista = imagenConZoom(imagen)
+        imagenActual = vista
         // El JPEG original alimenta el buffer de clips: sin recomprimir.
         grabador.agregar(datos)
         contadorFrames += 1
@@ -164,16 +168,39 @@ final class MotorVigia: ObservableObject {
         guard tareaDeteccion == nil else { return }
 
         let umbral = Float(ajustes.umbral)
+        let iou = Float(ajustes.iou)
         tareaDeteccion = Task { [weak self] in
             guard let self else { return }
             let resultado = await self.detector.analizar(
-                imagen,
+                vista,
                 umbral: umbral,
+                iou: iou,
                 numeroFotograma: self.contadorFrames
             )
-            await self.aplicar(resultado, imagen: imagen)
+            await self.aplicar(resultado, imagen: vista)
             self.tareaDeteccion = nil
         }
+    }
+
+    /// Zoom digital por recorte central (1x = frame completo, 5x = centro).
+    private func imagenConZoom(_ imagen: CGImage) -> CGImage {
+        let factor = CGFloat(max(1.0, min(6.0, ajustes.zoom)))
+        guard factor > 1.01 else { return imagen }
+        let anchoOriginal = CGFloat(imagen.width)
+        let altoOriginal = CGFloat(imagen.height)
+        let ancho = anchoOriginal / factor
+        let alto = altoOriginal / factor
+        let rect = CGRect(
+            x: (anchoOriginal - ancho) / 2,
+            y: (altoOriginal - alto) / 2,
+            width: ancho,
+            height: alto
+        ).integral
+        let limitado = rect.intersection(
+            CGRect(x: 0, y: 0, width: anchoOriginal, height: altoOriginal)
+        )
+        guard !limitado.isNull, limitado.width >= 1, limitado.height >= 1 else { return imagen }
+        return imagen.cropping(to: limitado) ?? imagen
     }
 
     private func aplicar(_ resultado: AnalisisLocal, imagen: CGImage) async {

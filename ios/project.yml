@@ -23,8 +23,12 @@ targets:
       - path: Sources
       - path: Resources/Info.plist
         buildPhase: none
-      # El .mlpackage lo deja el job `coreml` antes de generar el proyecto.
+      # Los .mlpackage los deja el job `coreml` antes de generar el proyecto.
       - path: Resources/yolov8n.mlpackage
+        buildPhase: sources
+      - path: Resources/yolov8s.mlpackage
+        buildPhase: sources
+      - path: Resources/yolo26n.mlpackage
         buildPhase: sources
     settings:
       base:
